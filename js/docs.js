@@ -1,0 +1,238 @@
+// docs.js  (MUAT PALING AKHIR): catatan teks kosong, tab multi-file, buka Word (.docx) & PDF
+(function(global) {
+  'use strict';
+  const { Storage, App, Grid } = global.Stokku;
+
+  const open = [];            // tab yang terbuka: id file, atau 'doc:n' untuk Word/PDF
+  const docs = {};            // isi Word/PDF (hanya selama aplikasi terbuka)
+  let active = null, docNo = 0;
+
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const btn = (text, fn, cls) => {
+    const b = el('button', cls || 'btn', text);
+    b.type = 'button';
+    b.addEventListener('click', fn);
+    return b;
+  };
+
+  const css = el('style');
+  css.textContent =
+    '#dx{position:fixed;left:0;right:0;top:0;height:var(--app-height,100dvh);z-index:900;display:none;flex-direction:column;background:var(--bg);color:var(--fg)}' +
+    '#dx.open{display:flex}' +
+    '.dx-tabs{display:flex;flex-shrink:0;gap:4px;overflow-x:auto;padding:6px;background:var(--bg-alt);border-bottom:1px solid var(--border)}' +
+    '.dx-tab{display:flex;flex-shrink:0;border:1px solid var(--border);border-radius:8px}' +
+    '.dx-tab.on{border-color:var(--accent);color:var(--accent)}' +
+    '.dx-tab button,.dx-plus{background:none;border:0;color:inherit;font:inherit;font-size:13px;padding:6px 10px}' +
+    '.dx-tools{display:flex;flex-shrink:0;gap:6px;padding:6px;overflow-x:auto}' +
+    '.dx-body{flex:1;overflow:auto;padding:10px}' +
+    '.dx-body,.dx-body *{-webkit-user-select:text;user-select:text}' +
+    '.dx-body textarea{width:100%;height:100%;border:0;outline:0;resize:none;background:transparent;color:inherit;font-family:inherit;font-size:14px;line-height:1.5}' +
+    '.dx-word{background:#fff;color:#111;padding:14px;border-radius:6px}' +
+    '.dx-word img,.dx-body canvas{max-width:100%;height:auto}' +
+    '.dx-word table{border-collapse:collapse}.dx-word td,.dx-word th{border:1px solid #999;padding:4px}' +
+    '.dx-body pre{white-space:pre-wrap;font-family:inherit;font-size:12px;line-height:1.5;margin:4px 0 16px}';
+  document.head.appendChild(css);
+
+  const box = el('div'); box.id = 'dx';
+  const topTabs = el('div', 'dx-tabs'), tools = el('div', 'dx-tools'), body = el('div', 'dx-body');
+  box.append(topTabs, tools, body);
+  document.body.appendChild(box);
+
+  const gridTabs = el('div', 'dx-tabs');
+  const sheetBar = document.getElementById('sheetTabsContainer');
+  if (sheetBar) sheetBar.before(gridTabs);
+
+  const nameOf = (id) => docs[id] ? docs[id].name : (Storage.getFile(id) || {}).nama;
+
+  function drawTabs() {
+    for (let i = open.length - 1; i >= 0; i--) if (!nameOf(open[i])) open.splice(i, 1);
+    [topTabs, gridTabs].forEach(bar => {
+      bar.innerHTML = '';
+      open.forEach(id => {
+        const tab = el('div', 'dx-tab' + (id === active ? ' on' : ''));
+        tab.append(btn(nameOf(id), () => show(id), 'x'), btn('×', () => closeTab(id), 'x'));
+        bar.appendChild(tab);
+      });
+      bar.appendChild(btn('+', chooser, 'dx-plus'));
+    });
+  }
+
+  function addTab(id) {
+    if (!open.includes(id)) open.push(id);
+    active = id;
+    drawTabs();
+  }
+
+  function hide() { box.classList.remove('open'); }
+
+  function closeTab(id) {
+    open.splice(open.indexOf(id), 1);
+    delete docs[id];
+    if (id !== active) return drawTabs();
+    active = null;
+    if (open.length) return show(open[open.length - 1]);
+    hide(); App.navigate('#/'); drawTabs();
+  }
+
+  function frame() {
+    App.hideFloatingOverlays();
+    box.classList.add('open');
+    tools.innerHTML = ''; body.innerHTML = '';
+    tools.appendChild(btn('← Beranda', () => { hide(); App.navigate('#/'); }));
+  }
+
+  async function copyAll(text) {
+    const ok = await App.copyText(text);
+    App.toast(ok ? '✅ Tersalin' : '❌ Gagal menyalin');
+  }
+
+  function show(id) {
+    if (docs[id]) { frame(); addTab(id); tools.appendChild(btn('Salin Semua Teks', () => copyAll(docs[id].text))); body.appendChild(docs[id].node); return; }
+    const f = Storage.getFile(id);
+    if (!f) return drawTabs();
+    if (f.mode === 'text') return showNote(f);
+    hide(); addTab(id);
+    if (location.hash === '#/file/' + id) { if (Grid.S.currentFileId !== id) Grid.init(id); }
+    else App.navigate('#/file/' + id);
+  }
+
+  function showNote(f) {
+    frame(); addTab(f.id);
+    const area = el('textarea');
+    area.value = f.text || '';
+    area.placeholder = 'Tulis atau tempel di sini...';
+    const save = () => { f.text = area.value; f.updatedAt = Date.now(); Storage.save(); };
+    area.addEventListener('input', save);
+    tools.append(
+      btn('Tempel', async () => {
+        try {
+          const t = await navigator.clipboard.readText();
+          area.setRangeText(t, area.selectionStart, area.selectionEnd, 'end');
+          save();
+        } catch (e) { App.toast('Tekan lama di kotak teks, lalu pilih Tempel'); }
+      }),
+      btn('Salin Semua', () => copyAll(area.value)),
+      btn('Ganti Nama', () => App.promptInput({
+        title: 'Ganti Nama', label: 'Nama Catatan', value: f.nama,
+        onOk: (v) => { if (Storage.renameFile(f.id, v || '')) { App.closeModals(); drawTabs(); } }
+      })),
+      btn('Hapus', () => App.promptConfirm({
+        title: 'Hapus Catatan', msg: 'Hapus "' + f.nama + '"?',
+        onOk: () => { App.closeModals(); Storage.deleteFile(f.id); closeTab(f.id); }
+      }))
+    );
+    body.appendChild(area);
+  }
+
+  function newNote() {
+    let n = 1;
+    while (Storage.getFiles().some(f => f.nama === 'Catatan ' + n)) n++;
+    const f = Storage.createFile('Catatan ' + n, 'text');
+    f.text = ''; Storage.save();
+    showNote(f);
+  }
+
+  // ---------- Word & PDF ----------
+  const loadScript = (src) => new Promise((ok, fail) => {
+    if (document.querySelector('script[src="' + src + '"]')) return ok();
+    const s = el('script'); s.src = src;
+    s.onload = ok; s.onerror = () => { s.remove(); fail(new Error('Butuh internet untuk memuat pembaca file')); };
+    document.head.appendChild(s);
+  });
+
+  async function readWord(data) {
+    await loadScript('https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js');
+    const node = el('div', 'dx-word');
+    node.innerHTML = (await global.mammoth.convertToHtml({ arrayBuffer: data })).value;
+    node.querySelectorAll('a').forEach(a => a.removeAttribute('href'));   // tautan dimatikan demi keamanan
+    return { node, text: node.innerText || node.textContent };
+  }
+
+  async function readPdf(data) {
+    const base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    await loadScript(base + 'pdf.min.js');
+    const lib = global.pdfjsLib;
+    lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
+    const pdf = await lib.getDocument({ data, isEvalSupported: false }).promise;
+    const node = el('div'), texts = [];
+    const pages = Math.min(pdf.numPages, 30);
+    for (let i = 1; i <= pages; i++) {
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({ scale: 1.5 });
+      const canvas = el('canvas');
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      const content = await page.getTextContent();
+      const text = content.items.map(t => t.str + (t.hasEOL ? '\n' : '')).join('');
+      texts.push(text);
+      node.append(canvas, el('pre', '', text));
+    }
+    if (pdf.numPages > pages) node.appendChild(el('p', '', 'Hanya ' + pages + ' halaman pertama yang ditampilkan.'));
+    return { node, text: texts.join('\n\n') };
+  }
+
+  const picker = el('input');
+  picker.type = 'file'; picker.accept = '.docx,.pdf'; picker.style.display = 'none';
+  document.body.appendChild(picker);
+  picker.addEventListener('change', async () => {
+    const file = picker.files[0];
+    picker.value = '';
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    if (!/\.(docx|pdf)$/.test(name)) return App.toast('Hanya .docx dan .pdf', 'error');
+    App.toast('⏳ Membuka file...');
+    try {
+      const data = await file.arrayBuffer();
+      const result = name.endsWith('.pdf') ? await readPdf(data) : await readWord(data);
+      const id = 'doc:' + (++docNo);
+      docs[id] = Object.assign({ name: file.name }, result);
+      show(id);
+    } catch (e) {
+      console.error(e);
+      App.toast('❌ Gagal membuka: ' + e.message, 'error');
+    }
+  });
+
+  // ---------- Tombol + ----------
+  const modal = el('div', 'modal');
+  const content = el('div', 'modal-content');
+  modal.appendChild(content);
+  document.body.appendChild(modal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) App.closeModals(); });
+
+  function chooser() {
+    content.innerHTML = '';
+    const item = (text, fn) => content.appendChild(btn(text, () => { App.closeModals(); fn(); }, 'menu-item'));
+    item('📝 Catatan Teks Kosong', newNote);
+    item('📄 Buka Word / PDF', () => picker.click());
+    Storage.getFiles().forEach(f => item(f.nama, () => show(f.id)));
+    item('Batal', () => {});
+    modal.classList.add('active');
+    App.hideFloatingOverlays();
+  }
+
+  const headerRight = document.querySelector('#view-file .header-right');
+  if (headerRight) headerRight.prepend(btn('+', chooser, 'icon-btn'));
+
+  const fab = document.querySelector('#modalFab .modal-content');
+  if (fab) {
+    fab.append(
+      btn('📝 Catatan Teks Kosong', () => { App.closeModals(); newNote(); }, 'menu-item'),
+      btn('📄 Buka Word / PDF', () => { App.closeModals(); picker.click(); }, 'menu-item')
+    );
+  }
+
+  // Setiap spreadsheet yang dibuka masuk tab; catatan teks dibuka di editor teks
+  const baseInit = Grid.init;
+  Grid.init = function(id) {
+    const f = Storage.getFile(id);
+    if (f && f.mode === 'text') { App.navigate('#/'); setTimeout(() => showNote(f), 50); return; }
+    baseInit.call(this, id);
+    hide(); addTab(id);
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,293 @@
+/* ---------- Layout Grid ---------- */
+.grid-main {
+  flex: 1;
+  overflow: auto;
+  background: var(--bg);
+  position: relative;
+  -webkit-overflow-scrolling: touch;
+}
+
+.grid-container {
+  display: inline-block;
+  min-width: 100%;
+  min-height: calc(var(--app-height, 100dvh) - 100px);
+}
+
+/* ---------- Tabel Utama ---------- */
+.grid-table {
+  border-collapse: collapse;
+  font-size: 13px;
+  table-layout: fixed;
+  width: max-content;
+}
+
+.grid-table th,
+.grid-table td {
+  border: 1px solid var(--border);
+  height: 40px;
+  padding: 0;
+  margin: 0;
+  vertical-align: top;
+  position: relative;
+  background-clip: padding-box;
+}
+
+/* ---------- Header Tabel (Sticky) ---------- */
+.grid-table thead th {
+  background: var(--bg-alt);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  height: 36px;
+}
+
+/* ---------- Kolom Checkbox ---------- */
+.col-check {
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  position: sticky;
+  left: 0;
+  z-index: 11;
+  background: var(--bg-alt);
+  text-align: center;
+  vertical-align: middle;
+  height: 100%;
+}
+.grid-table tbody .col-check { background: var(--bg); }
+thead .col-check { z-index: 12; }
+
+/* ---------- Kolom Nomor Baris ---------- */
+.col-rownum {
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  position: sticky;
+  left: 40px;
+  z-index: 11;
+  background: var(--bg-alt);
+  text-align: center;
+  height: 100%;
+  vertical-align: middle;
+}
+thead .col-rownum { z-index: 12; }
+
+/* ---------- Kolom Beku (Freeze) ---------- */
+.frozen-col {
+  position: sticky;
+  z-index: 8;
+  background-color: var(--bg);
+}
+thead .frozen-col {
+  z-index: 11;
+  background-color: var(--bg-alt);
+}
+
+/* ---------- Konten Header Cell ---------- */
+.th-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.th-content:active { background: var(--bg-hover); }
+
+.th-letter {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 9px;
+  color: var(--fg-muted);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.resize-handle {
+  position: absolute;
+  top: 0;
+  right: -10px;
+  bottom: 0;
+  width: 24px;
+  cursor: col-resize;
+  z-index: 99;
+  background: transparent;
+  touch-action: none;
+}
+
+/* ---------- Cell (Isi Sel) ---------- */
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px;
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: cell;
+  min-height: 40px;
+}
+.cell:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  z-index: 5;
+}
+
+.cell.is-collapsed {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.cell.is-collapsed::-webkit-scrollbar { height: 0; }
+
+.toggle-expand {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: 10px;
+  padding: 1px 4px;
+  cursor: pointer;
+  z-index: 2;
+}
+
+/* ---------- Cell Edit (Textarea) ---------- */
+.cell-edit {
+  width: 100%;
+  min-height: 36px;
+  border: none;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: block;
+}
+
+/* ---------- State Seleksi (Border utama digambar .selection-overlay) ---------- */
+td.selected {
+  box-shadow: inset 0 0 0 9999px var(--cell-selected-bg);
+}
+
+td.range-selected {
+  box-shadow: inset 0 0 0 9999px var(--cell-selected-bg);
+}
+
+td.fill-target {
+  box-shadow: inset 0 0 0 9999px rgba(88, 166, 255, 0.2);
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+}
+
+/* ---------- Indikator Rumus ---------- */
+td.has-formula {
+  position: relative;
+}
+td.has-formula::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-width: 0 8px 8px 0;
+  border-style: solid;
+  border-color: transparent var(--accent) transparent transparent;
+  opacity: 0.7;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* ---------- Merge Cell ---------- */
+.grid-table td[colspan],
+.grid-table td[rowspan] {
+  background-color: var(--bg);
+}
+
+/* ---------- Animasi Auto-Fill (Flash) ---------- */
+@keyframes flashFill {
+  0%   { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+.td-flash {
+  position: relative;
+}
+.td-flash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  animation: flashFill 0.55s ease-out;
+}
+
+/* ---------- Tombol Tambah Baris ---------- */
+.add-btn-row {
+  padding: 12px;
+  text-align: left;
+  width: 100%;
+  background: var(--bg-alt);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.add-btn-row:active { background: var(--bg-hover); }
+
+/* ---------- Checkbox Baris ---------- */
+input[type="checkbox"].row-checkbox {
+  margin: 0 auto;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  display: block;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+}
+input[type="checkbox"].row-checkbox:checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
+  background-size: 12px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Header kolom & nomor baris yang termasuk blok terpilih */
+.grid-table thead th.col-head-selected {
+  color: var(--accent);
+  border-bottom: 2px solid var(--accent);
+}
+.grid-table td.col-rownum.row-head-selected {
+  color: var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+td.border-thick {
+  border: 2.5px solid var(--fg) !important;
+}

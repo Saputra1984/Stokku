@@ -1,53 +1,67 @@
-const CACHE = 'stokku-v1';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icon-stokku-192.png',
-  './icon-stokku-512.png'
-];
+const CACHE = 'stokku-v3';
 
-// Install: cache semua asset
+const CSS = ['base', 'layout', 'component', 'modal', 'grid', 'toolbar', 'ui-motion'];
+const JS = ['storage', 'formula', 'search', 'share', 'excel', 'grid-core', 'grid-ui', 'grid-data',
+  'grid-extra', 'grid-fix', 'drive', 'app', 'ui-motion', 'docs'];
+
+const LOCAL = ['./', './index.html', './manifest.json', './icon-stokku-192.png', './icon-stokku-512.png']
+  .concat(CSS.map(n => './css/' + n + '.css'), JS.map(n => './js/' + n + '.js'));
+
+// Library & font dari CDN (versinya tetap, jadi aman disimpan)
+const PDF = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const CDN = [
+  'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+  'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',
+  PDF + 'pdf.min.js',
+  PDF + 'pdf.worker.min.js'
+];
+const CDN_HOSTS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(ASSETS))
+      // satu per satu: satu file hilang tidak menggagalkan semuanya
+      .then(c => Promise.allSettled(LOCAL.concat(CDN).map(u => c.add(u))))
       .then(() => self.skipWaiting())
   );
 });
 
-// Activate: hapus cache lama
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(k => k !== CACHE).map(k => caches.delete(k))
-      ))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('stokku-') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Fetch: cache-first untuk asset lokal, skip external (Drive API)
-self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
+const save = (req, res) => {
+  if (res.ok || res.type === 'opaque') {
+    const copy = res.clone();
+    caches.open(CACHE).then(c => c.put(req, copy));
+  }
+  return res;
+};
 
-  // Jangan cache domain lain (Google Drive API, CDN, dll)
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // CDN & font: ambil dari cache dulu
+  if (CDN_HOSTS.includes(url.hostname)) {
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => save(req, res))));
+    return;
+  }
+  // Domain lain (Google Drive, login) tidak disentuh
   if (url.origin !== location.origin) return;
 
-  // Jangan cache POST/PATCH (Drive upload)
-  if (e.request.method !== 'GET') return;
-
+  // File aplikasi: internet dulu supaya update langsung terpakai, cache kalau offline
   e.respondWith(
-    caches.match(e.request).then(cached => {
-      if (cached) return cached;
-      return fetch(e.request).then(res => {
-        // Cache asset baru yang belum ada
-        if (res.ok && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, clone));
-        }
-        return res;
-      }).catch(() => caches.match('./index.html'));
-    })
+    fetch(req, { cache: 'no-cache' })
+      .then(res => save(req, res))
+      .catch(async () =>
+        (await caches.match(req)) ||
+        (await caches.match(req, { ignoreSearch: true })) ||
+        (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
   );
 });

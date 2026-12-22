@@ -1,0 +1,158 @@
+/* =========================================================
+   StokKu v3 - Animasi & Status Aktif Semua Tombol
+   Aman untuk .fab & toolbar bawah (#tbMain .gw-item)
+   ========================================================= */
+
+/* Transisi aman (tanpa memaksa overflow:hidden di semua tombol) */
+button,
+.btn,
+.icon-btn,
+.tb-btn,
+.gw-item,
+.menu-item,
+.gx-btn,
+.gx-fb,
+.gx-fbtn,
+.gx-uh,
+.tab-btn,
+.ctx-item,
+.gw-sw,
+.sheet-tab,
+.sheet-add-btn {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+/* Efek ripple hanya pada tombol yang aman di-clip (BUKAN .fab dan BUKAN #tbMain .gw-item) */
+.btn,
+.icon-btn,
+.tb-btn,
+.menu-item,
+.gx-btn,
+.gx-fb,
+.gx-fbtn,
+.tab-btn,
+.ctx-item,
+.sheet-tab,
+.sheet-add-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Efek tekan (tactile press) */
+button:not(:disabled):not(.off):not(.fab):active,
+.btn:not(:disabled):active,
+.icon-btn:not(:disabled):active,
+.tb-btn:not(:disabled):active,
+.gw-item:not(:disabled):not(.off):active,
+.menu-item:not(:disabled):active,
+.gx-btn:not(:disabled):active,
+.gx-fb:not(:disabled):active,
+.gx-fbtn:not(:disabled):active,
+.tab-btn:not(:disabled):active,
+.ctx-item:not(:disabled):active,
+.gw-sw:not(:disabled):active,
+.sheet-tab:not(:disabled):active,
+.sheet-add-btn:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+/* .fab tetap pakai transform asli layout/component, hanya beri efek tekan ringan */
+.fab:active {
+  filter: brightness(0.92);
+}
+
+/* Ikon ikut bergerak halus saat ditekan */
+.ico,
+.gw-item svg {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.icon-btn:not(:disabled):active .ico,
+.tb-btn:not(:disabled):active .ico,
+.menu-item:not(:disabled):active .ico,
+.gx-btn:not(:disabled):active .ico,
+.gw-item:not(:disabled):not(.off):active svg {
+  transform: scale(0.88);
+}
+
+/* Efek Ripple sentuh */
+.ui-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: currentColor;
+  opacity: 0.18;
+  transform: scale(0);
+  animation: ui-ripple-expand 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ui-ripple-expand {
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* =========================================================
+   Status Aktif Universal (.is-active-ui & .is-frozen)
+   ========================================================= */
+#gmFreeze,
+[data-grid-action="freeze-rows"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  background: transparent;
+}
+
+.is-frozen,
+.is-active-ui {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 4px 12px rgba(10, 143, 106, 0.28);
+  animation: ui-btn-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.is-frozen .ico,
+.is-active-ui .ico {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.5));
+}
+
+#gmFreeze.is-frozen .ico,
+[data-grid-action="freeze-rows"].is-frozen .ico {
+  transform: rotate(90deg) scale(1.08);
+}
+
+.is-hint-ui {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+
+@keyframes ui-btn-pop {
+  0%   { transform: scale(0.95); }
+  55%  { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+button:disabled,
+.gw-item.off {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button, .ico, .gw-item svg, .ui-ripple, .is-frozen, .is-active-ui {
+    transition: none !important;
+    animation: none !important;
+  }
+}

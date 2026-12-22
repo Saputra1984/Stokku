@@ -3,7 +3,7 @@
   const Storage = global.Stokku.Storage;
 
   // ⚠️ GANTI DENGAN CLIENT ID DARI GOOGLE CLOUD CONSOLE ⚠️
-  const CLIENT_ID = 'GANTI_DENGAN_CLIENT_ID_ANDA.apps.googleusercontent.com';
+  const CLIENT_ID = '136974429026-dfe89p8a0hj1lp8l9nr5tivhpqhclrvl.apps.googleusercontent.com';
   const SCOPES = 'https://www.googleapis.com/auth/drive.appdata';
   const FILE_NAME = 'stokku_backup.json';
   const TOKEN_KEY = 'stokku_drive_token';

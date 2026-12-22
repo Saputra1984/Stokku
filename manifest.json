@@ -1,7 +1,8 @@
 {
-  "name": "StokKu — Catatan Stok & Belanja",
+  "id": "./",
+  "name": "StokKu — Spreadsheet & Catatan",
   "short_name": "StokKu",
-  "description": "Catatan stok & daftar belanja multi-lokasi",
+  "description": "Spreadsheet mini, catatan stok, daftar belanja, dan pembaca Word/PDF",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -11,17 +12,8 @@
   "lang": "id",
   "categories": ["productivity", "utilities", "shopping"],
   "icons": [
-    {
-      "src": "icon-stokku-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-stokku-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "icon-stokku-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-stokku-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-stokku-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

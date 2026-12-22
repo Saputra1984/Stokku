@@ -1,0 +1,90 @@
+.bottom-toolbar {
+  background: var(--bg-alt);
+  border-top: 1px solid var(--border);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+  z-index: 100;
+}
+
+.tb-group {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-height: 50px;
+}
+
+.tb-group::-webkit-scrollbar {
+  display: none;
+}
+
+.tb-spacer {
+  flex: 1;
+  min-width: 8px;
+}
+
+.tb-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 54px;
+  min-height: 48px;
+  padding: 5px 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.1s, background-color 0.12s, border-color 0.12s;
+}
+
+.tb-btn .ico {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.tb-btn:active:not(:disabled) {
+  background: var(--bg-hover);
+  transform: scale(0.94);
+}
+
+.tb-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tb-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.tb-primary:active:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.tb-danger {
+  color: var(--danger);
+  border-color: rgba(218, 54, 51, 0.3);
+  background: transparent;
+}
+
+#tbEditDone {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  box-shadow: -6px 0 6px var(--bg-alt);
+}

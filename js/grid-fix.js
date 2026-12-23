@@ -391,4 +391,222 @@
     st.textContent = '.cell .ct{font-family:inherit !important}';
     if (document.head) document.head.appendChild(st);
   }
+
+  // ========== SEL GABUNGAN: salin, tempel, potong ==========
+  const hits = (m, a) => !(m.e.r < a.minR || m.s.r > a.maxR || m.e.c < a.minC || m.s.c > a.maxC);
+  const inside = (m, a) => m.s.r >= a.minR && m.e.r <= a.maxR && m.s.c >= a.minC && m.e.c <= a.maxC;
+  const isOneMerge = (sheet, a) => (sheet.merges || []).some(m =>
+    m.s.r === a.minR && m.e.r === a.maxR && m.s.c === a.minC && m.e.c === a.maxC);
+  // isi salinan hanya satu nilai: satu sel, atau satu sel gabungan
+  const isOneValue = (clip) => {
+    const rows = clip.cellData.length, cols = clip.cellData[0].length;
+    const ms = clip.merges || [];
+    return (rows === 1 && cols === 1) || (ms.length === 1 &&
+      ms[0].s.r === 0 && ms[0].s.c === 0 && ms[0].e.r === rows - 1 && ms[0].e.c === cols - 1);
+  };
+
+  function putOne(grid, sheet, rg, cell) {
+    if (pasteBlocked(grid, 1, 1)) return;
+    grid.pushUndo();
+    sheet.baris[rg.minR].cells[sheet.kolom[rg.minC].id] = cell;
+    Storage.save(); grid.render();
+    toast('✅ Ditempel', 'success');
+  }
+
+  const mergeCopy = Grid.copySelection;
+  Grid.copySelection = function() {
+    const sheet = this.getSheet(); if (!sheet) return Promise.resolve();
+    const rg = this.getSelectionRange();
+    const done = mergeCopy.call(this);
+    if (global._stokkuClipboard) {
+      global._stokkuClipboard.merges = (sheet.merges || []).filter(m => inside(m, rg)).map(m => ({
+        s: { r: m.s.r - rg.minR, c: m.s.c - rg.minC },
+        e: { r: m.e.r - rg.minR, c: m.e.c - rg.minC }
+      }));
+    }
+    return done;
+  };
+
+  const mergeCut = Grid.cutSelection;
+  Grid.cutSelection = async function() {
+    const sheet = this.getSheet(); if (!sheet) return;
+    const rg = this.getSelectionRange();
+    await mergeCut.call(this);
+    const kept = (sheet.merges || []).filter(m => !inside(m, rg));
+    if (kept.length !== (sheet.merges || []).length) {
+      sheet.merges = kept;
+      Storage.save(); this.render();
+    }
+  };
+
+  const mergeBuffer = Grid.pasteFromBuffer;
+  Grid.pasteFromBuffer = function() {
+    const clip = global._stokkuClipboard;
+    const sheet = this.getSheet();
+    if (!sheet || !clip || !clip.cellData || !clip.cellData.length) return mergeBuffer.call(this);
+    const rg = this.getSelectionRange();
+    const rows = clip.cellData.length, cols = clip.cellData[0].length;
+    const merges = clip.merges || [];
+
+    // satu nilai ke sel gabungan: gabungan tujuan dipertahankan
+    if (isOneMerge(sheet, rg) && isOneValue(clip)) {
+      const cell = JSON.parse(JSON.stringify(clip.cellData[0][0]));
+      if (cell.formula && !clip.isCut) {
+        cell.formula = this.shiftFormula(cell.formula, rg.minR - clip.srcR, rg.minC - clip.srcC);
+      }
+      return putOne(this, sheet, rg, cell);
+    }
+    if (!merges.length) return mergeBuffer.call(this);
+
+    const h = rg.maxR - rg.minR + 1, w = rg.maxC - rg.minC + 1;
+    const totR = (h > rows && h % rows === 0) ? h : rows;
+    const totC = (w > cols && w % cols === 0) ? w : cols;
+    if (rg.minC + totC > MAX_COLS) { toast('Melewati batas 50 kolom', 'error'); return; }
+    if (pasteBlocked(this, rows, cols)) return;
+
+    const area = { minR: rg.minR, maxR: rg.minR + totR - 1, minC: rg.minC, maxC: rg.minC + totC - 1 };
+    if ((sheet.merges || []).some(m => hits(m, area) && !inside(m, area))) return this._warnMerge();
+
+    const added = [];
+    for (let r = 0; r < totR; r += rows) {
+      for (let c = 0; c < totC; c += cols) {
+        merges.forEach(m => added.push({
+          s: { r: area.minR + r + m.s.r, c: area.minC + c + m.s.c },
+          e: { r: area.minR + r + m.e.r, c: area.minC + c + m.e.c }
+        }));
+      }
+    }
+    const fz = (sheet.view && sheet.view.freeze && sheet.view.freeze.cols) || 0;
+    if (fz && added.some(m => m.s.c < fz && m.e.c >= fz)) {
+      toast('Gabungan tidak boleh melintasi kolom beku', 'warning'); return;
+    }
+
+    this._withUndo(() => {
+      const push = this.pushUndo;
+      this.pushUndo = () => {};          // cukup satu langkah undo
+      try {
+        const widths = sheet.kolom.map(k => k.width);
+        sheet.merges = (sheet.merges || []).filter(m => !hits(m, area));
+        mergeBuffer.call(this);
+        sheet.merges.push(...added);
+        sheet.kolom.forEach((k, i) => { if (widths[i]) k.width = widths[i]; });
+      } finally { this.pushUndo = push; }
+      return true;
+    });
+    Storage.save(); this.render();
+  };
+
+  const mergeText = Grid.pasteFromText;
+  Grid.pasteFromText = function(text, valuesOnly) {
+    const sheet = this.getSheet();
+    if (!sheet || typeof text !== 'string' || !text) return mergeText.call(this, text, valuesOnly);
+    const rg = this.getSelectionRange();
+    const clip = global._stokkuClipboard;
+    const fromMerge = !!(clip && clip.tsv === text && clip.merges && clip.merges.length && isOneValue(clip));
+    let val = text.replace(/[\t\r\n]+$/, '');
+    if (val.indexOf('\t') !== -1 || (!fromMerge && !isOneMerge(sheet, rg))) {
+      return mergeText.call(this, text, valuesOnly);
+    }
+    if (/^"[\s\S]*"$/.test(val)) val = val.slice(1, -1).replace(/""/g, '"');
+    const old = sheet.baris[rg.minR].cells[sheet.kolom[rg.minC].id];
+    const cell = (!valuesOnly && val.startsWith('=')) ? { formula: val, v: '' } : { v: val };
+    if (old && old.format) cell.format = Object.assign({}, old.format);
+    if (val.indexOf('\n') !== -1) cell.format = Object.assign({}, cell.format, { wrapText: true });
+    putOne(this, sheet, rg, cell);
+  };
+
+  // ===== TAB melompati bagian dalam sel gabungan =====
+  const mergeNext = Grid.adjustNext;
+  Grid.adjustNext = function(sheet, r, c, target) {
+    let p = mergeNext.call(this, sheet, r, c, target);
+    if (target && typeof target.r === 'number') return p;     // diketuk langsung
+    for (let i = 0; i < 1000 && p.r < sheet.baris.length; i++) {
+      const m = (sheet.merges || []).find(m =>
+        p.r >= m.s.r && p.r <= m.e.r && p.c >= m.s.c && p.c <= m.e.c);
+      // berhenti kalau bukan gabungan, atau selnya memang tampil di layar
+      if (!m || document.querySelector(`td[data-row="${p.r}"][data-col="${p.c}"]`)) break;
+      let nr = p.r, nc = p.c;
+      if (target && target.down) nr = m.e.r + 1;
+      else {
+        nc = m.e.c + 1;
+        if (nc >= sheet.kolom.length) { nc = 0; nr++; }
+      }
+      p = mergeNext.call(this, sheet, nr, nc, target);
+    }
+    return p;
+  };
+
+  // ===== HAPUS KOLOM: hanya kolom yang dipilih, gabungan menyusut =====
+  function chosenCols(sheet) {
+    const top = Math.min(S.selStart.r, S.selEnd.r), bottom = Math.max(S.selStart.r, S.selEnd.r);
+    if (top !== 0 || bottom !== sheet.baris.length - 1) return null;   // bukan pilihan kolom penuh
+    return [Math.min(S.selStart.c, S.selEnd.c), Math.max(S.selStart.c, S.selEnd.c)];
+  }
+
+  // pindahkan isi gabungan sebelum kolom pertamanya dihapus
+  const baseDelCols = Grid._applyDeleteCols;
+  Grid._applyDeleteCols = function(sheet, idxs) {
+    const del = new Set(idxs);
+    (sheet.merges || []).forEach(m => {
+      if (!del.has(m.s.c)) return;
+      let k = m.s.c;
+      while (del.has(k)) k++;
+      if (k > m.e.c) return;                 // seluruh gabungan memang dihapus
+      const row = sheet.baris[m.s.r];
+      row.cells[sheet.kolom[k].id] = row.cells[sheet.kolom[m.s.c].id] || { v: '' };
+    });
+    return baseDelCols.call(this, sheet, idxs);
+  };
+
+  function deleteCols(grid, sheet, from, to) {
+    if (sheet.kolom.length - (to - from + 1) < 1) return toast('Minimal 1 kolom', 'error');
+    grid.pushUndo();
+    const idxs = [];
+    for (let i = from; i <= to; i++) idxs.push(i);
+    grid._applyDeleteCols(sheet, idxs);
+    S.selStart = { r: 0, c: Math.min(from, sheet.kolom.length - 1) };
+    S.selEnd = { ...S.selStart };
+    Storage.save(); grid.render();
+  }
+
+  // tombol "Hapus Kolom" di menu huruf kolom
+  const delColMenu = Grid.openColMenu;
+  Grid.openColMenu = function(ci) {
+    delColMenu.call(this, ci);
+    const sheet = this.getSheet();
+    const btn = document.querySelector('#cmDelete');
+    if (!sheet || !sheet.kolom[ci] || !btn) return;
+    const run = btn.onclick;
+    btn.onclick = (e) => {
+      const raw = chosenCols(sheet);
+      if (!raw) return run.call(btn, e);
+      const App = global.Stokku.App;
+      if (!App) return;
+      App.closeModals();
+      const inRaw = ci >= raw[0] && ci <= raw[1];
+      const from = inRaw ? raw[0] : ci, to = inRaw ? raw[1] : ci;
+      const nama = from === to ? this.colLetter(from) : this.colLetter(from) + '–' + this.colLetter(to);
+      App.promptConfirm({
+        title: 'Hapus Kolom', msg: `Hapus kolom ${nama}?`,
+        onOk: () => { App.closeModals(); deleteCols(this, sheet, from, to); }
+      });
+    };
+  };
+
+  // tombol "Hapus Kolom" di Aksi Lanjutan
+  const delMoreMenu = Grid.openMoreMenu;
+  Grid.openMoreMenu = function() {
+    delMoreMenu.call(this);
+    const sheet = this.getSheet();
+    const btn = document.querySelector('#gmDelCol');
+    if (!sheet || !btn) return;
+    const run = btn.onclick;
+    btn.onclick = (e) => {
+      const raw = chosenCols(sheet);
+      if (!raw) return run.call(btn, e);
+      const App = global.Stokku.App;
+      if (App) App.closeModals();
+      deleteCols(this, sheet, raw[0], raw[1]);
+    };
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

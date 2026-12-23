@@ -173,6 +173,14 @@
     replaceAll(data) {
       const cleaned = this._cleanData(data);
       if (!cleaned) return false;
+
+      // file bergembok di HP tidak boleh hilang atau terbuka gemboknya
+      ((this.data && this.data.files) || []).filter(f => f.locked).forEach(lama => {
+        const baru = cleaned.files.find(f => f.id === lama.id);
+        if (baru) baru.locked = true;      // isi ikut backup, gembok tetap
+        else cleaned.files.push(lama);     // tidak ada di backup: pertahankan
+      });
+
       const localDrive = this.data && this.data.settings && this.data.settings.drive;
       cleaned.settings.drive = localDrive || clone(DEFAULT.settings.drive);
       this.data = cleaned;

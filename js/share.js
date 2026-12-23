@@ -281,4 +281,96 @@
 
   global.Stokku = global.Stokku || {};
   global.Stokku.Share = Share;
+
+  // ===== SEL GABUNGAN SAAT SHARE =====
+  function layout(file, rows, cols) {
+    const ci = cols.map(c => file.kolom.indexOf(c));
+    const ri = file.rowIdx || rows.map(r => file.baris.indexOf(r));
+    return rows.map((row, i) => cols.map((col, j) => {
+      const r = ri[i], c = ci[j];
+      const m = (file.merges || []).find(m => r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c);
+      if (!m) return { cell: row.cells[col.id], rs: 1, cs: 1, first: true, top: true };
+      const left = j === 0 || ci[j - 1] < m.s.c;          // kolom pertama gabungan yang dipilih
+      const top = i === 0 || ri[i - 1] < m.s.r;           // baris pertama gabungan yang dipilih
+      return {
+        cell: file.baris[m.s.r].cells[file.kolom[m.s.c].id], first: left, top: top && left,
+        rs: ri.filter(x => x >= m.s.r && x <= m.e.r).length,
+        cs: ci.filter(x => x >= m.s.c && x <= m.e.c).length
+      };
+    }));
+  }
+
+  const baseText = Share.buildText;
+  Share.buildText = function(file, rows, colIds, format) {
+    const cols = getSelectedCols(file, colIds);
+    if (rows && rows.length && cols.length) {
+      rows = layout(file, rows, cols).map(line => {
+        const cells = {};
+        line.forEach((x, j) => { cells[cols[j].id] = x.first ? x.cell : { v: '' }; });
+        return { cells };
+      });
+    }
+    return baseText.call(this, file, rows, colIds, format);
+  };
+
+  Share.buildPngBlob = function(file, rows, colIds, opts) {
+    return new Promise((resolve, reject) => {
+      const cols = getSelectedCols(file, colIds);
+      if (!rows || !rows.length || !cols.length) return reject(new Error('Tidak ada data yang dipilih'));
+      const o = opts || {};
+      const scale = Math.min(global.devicePixelRatio || 1, 1.5);
+      const pad = 16, titleH = 44, rowH = 32;
+      const headH = cols.some(c => c.label) ? 34 : 0;
+      const width = Math.max(cols.length === 1 ? 260 : 480, Math.min(900, cols.length * 160 + pad * 2));
+      const height = pad * 2 + titleH + headH + rows.length * rowH;
+      const colW = (width - pad * 2) / cols.length;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#d1d5db';
+
+      const box = (text, x, y, w, h, align, bold, bg) => {
+        ctx.fillStyle = bg || '#ffffff';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+        ctx.font = (bold ? '700' : '400') + ' 12px system-ui, sans-serif';
+        let s = String(text).replace(/\n/g, ' ');
+        if (ctx.measureText(s).width > w - 16) {
+          while (s && ctx.measureText(s + '…').width > w - 16) s = s.slice(0, -1);
+          s += '…';
+        }
+        ctx.fillStyle = '#111827';
+        ctx.textAlign = align;
+        ctx.fillText(s, align === 'center' ? x + w / 2 : align === 'right' ? x + w - 8 : x + 8, y + h / 2);
+        ctx.textAlign = 'left';
+      };
+
+      ctx.fillStyle = '#111827';
+      ctx.font = '700 15px system-ui, sans-serif';
+      ctx.fillText(o.title || file.nama || 'Daftar Data', pad, pad + 14);
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '400 12px system-ui, sans-serif';
+      ctx.fillText(new Date().toLocaleDateString('id-ID'), pad, pad + 32);
+
+      const y0 = pad + titleH;
+      if (headH) cols.forEach((c, j) => box(c.label || '', pad + j * colW, y0, colW, headH, 'left', true, '#f3f4f6'));
+
+      layout(file, rows, cols).forEach((line, i) => line.forEach((x, j) => {
+        if (!x.top) return;                       // tertutup gabungan
+        const fmt = (x.cell && x.cell.format) || {};
+        const val = displayValue(x.cell, file);
+        const tick = (o.checkbox !== false && j === 0) ? '☐ ' : '';
+        box(tick + val, pad + j * colW, y0 + headH + i * rowH, colW * x.cs, rowH * x.rs,
+            fmt.align || (isNum(val) ? 'right' : 'left'), fmt.bold);
+      }));
+
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Gagal membuat PNG')), 'image/png');
+    });
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

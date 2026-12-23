@@ -291,3 +291,6 @@ input[type="checkbox"].row-checkbox:checked {
 td.border-thick {
   border: 2.5px solid var(--fg) !important;
 }
+
+#fillModeBar:not(.open) { display: none !important; }
+.file-card { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

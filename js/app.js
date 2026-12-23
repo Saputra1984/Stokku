@@ -60,7 +60,13 @@
   }
 
   let currentFileId = null;
-  function navigate(hash) { if (!hash) hash = '#/'; location.hash = hash; }
+  function navigate(hash) {
+    hash = hash || '#/';
+    if (hash !== '#/') history.pushState({ stk: 'file' }, '', hash);
+    else if (history.state && history.state.stk === 'file') return history.back();
+    else history.replaceState(history.state, '', '#/');
+    handleRoute();
+  }
 
   function handleRoute() {
     // Selesaikan edit sel yang masih terbuka sebelum pindah halaman (supaya tidak hilang)
@@ -140,32 +146,83 @@
     return 'Tidak ada isi...';
   }
 
+  let actionFileId = null;
+
+  function openFileActions(id) {
+    const f = Storage.getFile(id); if (!f) return;
+    actionFileId = id;
+    $('#faTitle').textContent = f.nama;
+    $('#faLock').textContent = f.locked ? '🔓 Buka Gembok' : '🔒 Gembok';
+    openModal('modalFileAction');
+  }
+
+  function renameFileUI(id) {
+    const f = Storage.getFile(id); if (!f) return;
+    promptInput({
+      title: '✏️ Ganti Nama', label: 'Nama Baru', value: f.nama,
+      onOk: (nama) => {
+        if (!nama || !nama.trim()) return toast('Nama wajib diisi', 'error');
+        Storage.renameFile(id, nama);
+        closeModals();
+        if (currentFileId === id) $('#fileName').textContent = nama.trim();
+        else renderHome();
+        toast('✅ Nama diganti', 'success');
+      }
+    });
+  }
+
+  function deleteFileUI(id) {
+    const f = Storage.getFile(id); if (!f) return;
+    if (f.locked) return toast('🔒 File digembok. Buka gemboknya dulu.', 'error');
+    promptConfirm({
+      title: '🗑 Hapus File', msg: `Hapus file "${f.nama}"?`,
+      onOk: () => {
+        Storage.deleteFile(id);
+        closeModals();
+        toast('File dihapus', 'success');
+        if (currentFileId === id) { currentFileId = null; navigate('#/'); }
+        else renderHome();
+      }
+    });
+  }
+
   function renderHome() {
     const list = $('#fileList'); if (!list) return;
-    const files = Storage.getFiles();
     const term = ($('#homeSearch')?.value || '').toLowerCase();
-
-    const filtered = files.filter(f => String(f.nama || '').toLowerCase().includes(term));
-
-    if (filtered.length === 0) {
-      list.innerHTML = `<div class="empty"><div class="empty-icon">📔</div><div class="empty-title">Belum ada catatan</div><div class="empty-sub">Tekan tombol + untuk membuat baru.</div></div>`;
+    const files = Storage.getFiles().filter(f => String(f.nama || '').toLowerCase().includes(term));
+    if (!files.length) {
+      list.innerHTML = '<div class="empty"><div class="empty-icon">📔</div><div class="empty-title">Belum ada catatan</div><div class="empty-sub">Tekan tombol + untuk membuat baru.</div></div>';
       return;
     }
-
-    const sorted = [...filtered].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     list.innerHTML = '';
-
-    sorted.forEach(f => {
+    [...files].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).forEach(f => {
       const card = document.createElement('div');
       card.className = 'file-card clean-card'; card.dataset.id = f.id;
-
       card.innerHTML = `
         <div class="file-info">
-          <div class="file-name">${esc(f.nama)}</div>
+          <div class="file-name">${f.locked ? '🔒 ' : ''}${esc(f.nama)}</div>
           <div class="file-preview">${esc(filePreview(f))}</div>
           <div class="file-meta">${tgl(f.updatedAt)}</div>
         </div>`;
-      card.addEventListener('click', () => navigate('#/file/' + f.id));
+
+      let timer = null, held = false, x = 0, y = 0;
+      const cancel = () => clearTimeout(timer);
+      card.addEventListener('pointerdown', (e) => {
+        held = false; x = e.clientX; y = e.clientY;
+        cancel();
+        timer = setTimeout(() => {
+          held = true;
+          if (navigator.vibrate) navigator.vibrate(30);
+          openFileActions(f.id);
+        }, 550);
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (Math.abs(e.clientX - x) > 10 || Math.abs(e.clientY - y) > 10) cancel();
+      });
+      card.addEventListener('pointerup', cancel);
+      card.addEventListener('pointercancel', cancel);
+      card.addEventListener('contextmenu', (e) => e.preventDefault());
+      card.addEventListener('click', () => { if (!held) navigate('#/file/' + f.id); });
       list.appendChild(card);
     });
   }
@@ -217,45 +274,49 @@
 
   function openShareModal() {
     const file = Storage.getFile(currentFileId);
-    if (!file) return;
+    const G = global.Stokku.Grid;
+    if (!file || !G) return;
+    const sheet = G.getSheet();
+    const rg = G.getSelectionRange();
 
-    const sheet = (file.sheets && (file.sheets.find(s => s.id === file.activeSheetId) || file.sheets[0])) || file;
+    // baris yang tampil di layar (tidak tersaring)
+    const shown = Array.from(document.querySelectorAll('td[data-rowhead]'))
+      .filter(td => !td.closest('tr.gx-hide'))
+      .map(td => Number(td.dataset.rowhead));
+    const checked = shown.filter(r => document.querySelector(`.row-checkbox[data-row="${r}"]:checked`));
 
-    let selectedRows = [];
-    const checkboxes = Array.from(document.querySelectorAll('.row-checkbox:checked'))
-      .filter(cb => !cb.closest('tr.gx-hide'));
+    const cols = G.visibleCols(sheet);
+    const picked = checked.length ? cols : cols.filter(k => {
+      const i = sheet.kolom.indexOf(k);
+      return i >= rg.minC && i <= rg.maxC;
+    });
 
-    if (checkboxes.length > 0) {
-      checkboxes.forEach(cb => {
-        const row = sheet.baris[parseInt(cb.dataset.row)];
-        if (row) selectedRows.push(row);
-      });
-    } else {
-      const visibleCells = document.querySelectorAll('.cell');
-      const seenRowIdx = new Set();
-      visibleCells.forEach(el => {
-        if (el.closest('tr.gx-hide')) return;
-        const r = parseInt(el.dataset.r);
-        if (!seenRowIdx.has(r) && sheet.baris[r]) { seenRowIdx.add(r); selectedRows.push(sheet.baris[r]); }
-      });
-    }
-
-    if (selectedRows.length === 0) return toast('Tidak ada data untuk dibagikan', 'error');
+    // buang baris yang benar-benar kosong
+    const hasData = r => picked.some(k => {
+      const c = sheet.kolom.indexOf(k);
+      const m = (sheet.merges || []).find(m => r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c);
+      const cell = m ? sheet.baris[m.s.r].cells[sheet.kolom[m.s.c].id] : sheet.baris[r].cells[k.id];
+      return !G.isEmptyCell(cell);
+    });
+    const rowIdx = (checked.length ? checked : shown.filter(r => r >= rg.minR && r <= rg.maxR)).filter(hasData);
+    if (!rowIdx.length) return toast('Tidak ada data untuk dibagikan', 'error');
 
     const listEl = $('#shareColList');
     if (!listEl) return;
     listEl.innerHTML = '';
-    const shareCols = (global.Stokku.Grid && global.Stokku.Grid.visibleCols)
-      ? global.Stokku.Grid.visibleCols(sheet) : sheet.kolom;
-    shareCols.forEach(col => {
+    cols.forEach(col => {
       const label = document.createElement('label');
       label.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:12px;background:var(--bg-elevated);padding:4px 8px;border-radius:4px;cursor:pointer';
-      label.innerHTML = `<input type="checkbox" checked value="${esc(col.id)}"> ${esc(col.label || 'Tanpa Nama')}`;
+      const name = col.label || G.colLetter(sheet.kolom.indexOf(col));
+      label.innerHTML = `<input type="checkbox" ${picked.includes(col) ? 'checked' : ''} value="${esc(col.id)}"> ${esc(name)}`;
       label.querySelector('input').addEventListener('change', updateSharePreview);
       listEl.appendChild(label);
     });
 
-    window._shareData = { file: Object.assign({}, file, { kolom: sheet.kolom, baris: sheet.baris }), selectedRows };
+    window._shareData = {
+      file: { nama: file.nama, kolom: sheet.kolom, baris: sheet.baris, merges: sheet.merges || [], rowIdx },
+      selectedRows: rowIdx.map(r => sheet.baris[r])
+    };
     updateSharePreview();
     openModal('modalShare');
   }
@@ -574,15 +635,15 @@
       });
     }
 
-    if ($('#fileMenuDelete')) {
-      $('#fileMenuDelete').addEventListener('click', () => {
-        closeModals(); const f = Storage.getFile(currentFileId); if (!f) return;
-        promptConfirm({
-          title: '🗑 Hapus File', msg: `Hapus file "${f.nama}"?`,
-          onOk: () => { Storage.deleteFile(currentFileId); currentFileId = null; closeModals(); toast('File dihapus', 'success'); navigate('#/'); }
-        });
-      });
-    }
+    $('#fileMenuDelete')?.addEventListener('click', () => { closeModals(); deleteFileUI(currentFileId); });
+    $('#faRename')?.addEventListener('click', () => { closeModals(); renameFileUI(actionFileId); });
+    $('#faDelete')?.addEventListener('click', () => { closeModals(); deleteFileUI(actionFileId); });
+    $('#faLock')?.addEventListener('click', () => {
+      const f = Storage.getFile(actionFileId); if (!f) return;
+      f.locked = !f.locked;
+      Storage.save(); closeModals(); renderHome();
+      toast(f.locked ? '🔒 File digembok' : '🔓 Gembok dibuka', 'success');
+    });
 
     if ($('#btnSave')) {
       $('#btnSave').addEventListener('click', () => {
@@ -933,8 +994,33 @@
     $('#modalInputField')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#modalInputOk').click(); });
     $('#modalConfirmOk')?.addEventListener('click', () => { if (confirmCallback) confirmCallback(); });
 
-    window.addEventListener('hashchange', handleRoute);
-    if (!location.hash) location.hash = '#/'; else handleRoute();
+    let exitTimer = null;
+    const pushHome = () => history.pushState({ stk: 'home' }, '', '#/');
+    window.addEventListener('popstate', () => {
+      clearTimeout(exitTimer);
+      if ($('.modal.active')) {        // kembali = tutup jendela dulu
+        closeModals();
+        if (currentFileId) history.pushState({ stk: 'file' }, '', '#/file/' + currentFileId);
+        else pushHome();
+        return;
+      }
+      if (history.state && history.state.stk === 'base') {
+        toast('Tekan sekali lagi untuk keluar');
+        exitTimer = setTimeout(() => {
+          if (history.state && history.state.stk === 'base') pushHome();
+        }, 2000);
+        return;
+      }
+      handleRoute();
+    });
+
+    const awal = location.hash;
+    if (!history.state || history.state.stk === 'base') {
+      history.replaceState({ stk: 'base' }, '', '#/');
+      pushHome();
+      if (/^#\/file\//.test(awal)) history.pushState({ stk: 'file' }, '', awal);
+    }
+    handleRoute();
   }
 
   global.Stokku.App = {

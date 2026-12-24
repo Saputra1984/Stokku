@@ -609,4 +609,24 @@
       deleteCols(this, sheet, raw[0], raw[1]);
     };
   };
+
+  // ===== Tombol pop-up hanya bereaksi kalau sentuhan dimulai di tombol itu =====
+  if (global.document && document.addEventListener) {
+    let tombolAwal = null;
+    const POPUP = '#gridPopup, #fillTypePopup, #cellContextMenu, #modalFileAction';
+
+    document.addEventListener('pointerdown', (e) => {
+      tombolAwal = e.target.closest ? e.target.closest('button') : null;
+    }, true);
+
+    document.addEventListener('click', (e) => {
+      const awal = tombolAwal;
+      tombolAwal = null;
+      if (e.detail === 0 || !e.target.closest || !e.target.closest(POPUP)) return;   // keyboard / bukan pop-up
+      if (e.target.closest('button') !== awal) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -801,4 +801,191 @@
       if (i >= 0 && warisi(sheet, i, i > 0)) { Storage.save(); this.render(); }
     };
   };
+
+  // ===== ISIAN CEPAT: ikut bentuk gabungan + pilihan timpa =====
+  const isiLama = Grid.performAutoFill;
+  Grid.performAutoFill = function(r0, c0, r1, c1, tr, tc, opts) {
+    const sheet = this.getSheet(); if (!sheet) return;
+    const args = [r0, c0, r1, c1, tr, tc, opts];
+    tr = Math.max(0, Math.min(tr, sheet.baris.length - 1));
+    tc = Math.max(0, Math.min(tc, sheet.kolom.length - 1));
+    const tegak = tr > r1 || tr < r0;
+    const maju = tegak ? tr > r1 : tc > c1;
+    if (!tegak && tc >= c0 && tc <= c1) return;
+
+    const src = { minR: r0, maxR: r1, minC: c0, maxC: c1 };
+    const gab = (sheet.merges || []).filter(m => inside(m, src));
+    const h = r1 - r0 + 1, w = c1 - c0 + 1;
+    const area = tegak
+      ? { minR: maju ? r1 + 1 : tr, maxR: maju ? tr : r0 - 1, minC: c0, maxC: c1 }
+      : { minR: r0, maxR: r1, minC: maju ? c1 + 1 : tc, maxC: maju ? tc : c0 - 1 };
+
+    let n = 0;
+    if (gab.length) {       // bulatkan ke kelipatan ukuran sumber
+      const size = tegak ? h : w;
+      const jarak = tegak ? (maju ? tr - r1 : r0 - tr) : (maju ? tc - c1 : c0 - tc);
+      const sisa = tegak
+        ? (maju ? sheet.baris.length - 1 - r1 : r0)
+        : (maju ? sheet.kolom.length - 1 - c1 : c0);
+      n = Math.min(Math.ceil(jarak / size), Math.floor(sisa / size));
+      if (n < 1) return toast('Ruang tidak cukup untuk gabungan', 'warning');
+      if (tegak) { if (maju) area.maxR = r1 + n * h; else area.minR = r0 - n * h; }
+      else { if (maju) area.maxC = c1 + n * w; else area.minC = c0 - n * w; }
+      const hid = hiddenSets(sheet);
+      if (sheet.baris.slice(area.minR, area.maxR + 1).some(b => hid.rows.has(b.id)) ||
+          sheet.kolom.slice(area.minC, area.maxC + 1).some(k => hid.cols.has(k.id))) {
+        return toast('Tampilkan dulu baris/kolom tersembunyi', 'warning');
+      }
+      if ((sheet.merges || []).some(m => hits(m, area) && !inside(m, area))) return this._warnMerge();
+      const fz = (sheet.view && sheet.view.freeze && sheet.view.freeze.cols) || 0;
+      if (fz && !tegak && area.minC < fz && area.maxC >= fz) return toast('Melintasi kolom beku', 'warning');
+    } else if (this._hitsMerge(sheet, area.minR, area.maxR, area.minC, area.maxC)) {
+      return this._warnMerge();
+    }
+
+    const jalan = () => {
+      if (!gab.length) return isiLama.apply(this, args);
+      this.pushUndo();
+      sheet.merges = (sheet.merges || []).filter(m => !hits(m, area));
+      const salinSaja = !!(opts && opts.copyOnly);
+      const angka = (cell) => cell && !cell.formula && Grid.K.NUM_RE.test(String(cell.v).trim());
+
+      // seri angka dihitung per jalur searah tarikan
+      for (let j = 0; j < (tegak ? w : h); j++) {
+        const jalur = [];
+        for (let i = 0; i < (tegak ? h : w); i++) {
+          const r = r0 + (tegak ? i : j), c = c0 + (tegak ? j : i);
+          jalur.push({ r, c, cell: sheet.baris[r].cells[sheet.kolom[c].id] || { v: '' } });
+        }
+        const isi = jalur.filter(x => !this.isEmptyCell(x.cell));
+        const seri = !salinSaja && isi.length > 0 && isi.every(x => angka(x.cell));
+        const step = seri && isi.length > 1
+          ? (Number(isi[isi.length - 1].cell.v) - Number(isi[0].cell.v)) / (isi.length - 1) : 1;
+
+        for (let k = 1; k <= n; k++) {
+          const geser = (maju ? k : -k) * (tegak ? h : w);
+          const dr = tegak ? geser : 0, dc = tegak ? 0 : geser;
+          jalur.forEach(x => {
+            const cell = salin(x.cell);
+            if (cell.formula) cell.formula = this.shiftFormula(cell.formula, dr, dc);
+            else if (seri && isi.includes(x)) {
+              const tambah = step * isi.length * (maju ? k : -k);
+              cell.v = String(Math.round((Number(cell.v) + tambah) * 1e10) / 1e10);
+            }
+            sheet.baris[x.r + dr].cells[sheet.kolom[x.c + dc].id] = cell;
+          });
+        }
+      }
+      for (let k = 1; k <= n; k++) {
+        const geser = (maju ? k : -k) * (tegak ? h : w);
+        const dr = tegak ? geser : 0, dc = tegak ? 0 : geser;
+        gab.forEach(m => sheet.merges.push({
+          s: { r: m.s.r + dr, c: m.s.c + dc }, e: { r: m.e.r + dr, c: m.e.c + dc }
+        }));
+      }
+      S.selStart = { r: Math.min(r0, area.minR), c: Math.min(c0, area.minC) };
+      S.selEnd = { r: Math.max(r1, area.maxR), c: Math.max(c1, area.maxC) };
+      Storage.save(); this.render();
+      toast('✨ Isian diterapkan');
+    };
+
+    const hid = hiddenSets(sheet);
+    let terisi = 0;
+    for (let r = area.minR; r <= area.maxR; r++) {
+      for (let c = area.minC; c <= area.maxC; c++) {
+        const b = sheet.baris[r], k = sheet.kolom[c];
+        if (!hid.rows.has(b.id) && !hid.cols.has(k.id) && !this.isEmptyCell(b.cells[k.id])) terisi++;
+      }
+    }
+    const App = global.Stokku.App;
+    if (!terisi || !App) return jalan();
+    App.promptConfirm({
+      title: 'Timpa data?', msg: `${terisi} sel tujuan sudah berisi data. Batal lewat tombol ✕.`,
+      okText: 'Timpa', onOk: () => { App.closeModals(); jalan(); }
+    });
+  };
+
+  // ===== Tombol DAFTAR: 1. 2. 3. / • * - # di dalam satu sel =====
+  (function daftar() {
+    const bar = global.document && document.querySelector('#tbEditing');
+    if (!bar || !bar.querySelector) return;
+    const TANDA = /^(\d+\.|[•*\-#]) /;
+
+    const tombol = document.createElement('button');
+    tombol.type = 'button'; tombol.className = 'tb-btn';
+    tombol.title = 'Daftar'; tombol.textContent = '☰1';
+    bar.insertBefore(tombol, document.querySelector('#tbEsc'));
+
+    const menu = document.createElement('div');
+    menu.style.cssText = 'position:fixed;left:8px;right:8px;z-index:80;display:none;gap:6px;padding:8px;' +
+      'background:var(--bg-alt);border:1px solid var(--border);border-radius:10px';
+    document.body.appendChild(menu);
+
+    const terapkan = (input) => {      // simpan dan sesuaikan tinggi kotak
+      input.dispatchEvent(new Event('input'));
+    };
+    const tutup = () => { menu.style.display = 'none'; };
+
+    function pasang(jenis) {
+      const input = document.querySelector('.cell-edit');
+      tutup();
+      if (!input) return;
+      const v = input.value, pos = input.selectionStart;
+      if (v.startsWith('=')) return toast('Daftar tidak berlaku untuk rumus', 'warning');
+      const awal = v.slice(0, pos).lastIndexOf('\n') + 1;
+      const lama = (v.slice(awal).match(TANDA) || [''])[0];
+      let baru = '';
+      if (jenis === '1.') {
+        const atas = v.slice(0, Math.max(0, awal - 1)).split('\n').pop().match(/^(\d+)\. /);
+        baru = (atas ? Number(atas[1]) + 1 : 1) + '. ';
+      } else if (jenis) baru = jenis + ' ';
+      input.value = v.slice(0, awal) + baru + v.slice(awal + lama.length);
+      const p = Math.max(awal + baru.length, pos + baru.length - lama.length);
+      input.setSelectionRange(p, p);
+      terapkan(input);
+    }
+
+    [['1.', '1. 2. 3.'], ['•', '•'], ['*', '*'], ['-', '-'], ['#', '#'], ['', 'Hapus']].forEach(([jenis, nama]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = nama; b.style.flex = '1';
+      b.addEventListener('pointerdown', (e) => e.preventDefault());   // keyboard tetap terbuka
+      b.addEventListener('click', () => pasang(jenis));
+      menu.appendChild(b);
+    });
+
+    tombol.addEventListener('pointerdown', (e) => e.preventDefault());
+    tombol.addEventListener('click', () => {
+      if (menu.style.display !== 'none') return tutup();
+      menu.style.display = 'flex';
+      menu.style.top = (tombol.getBoundingClientRect().top - menu.offsetHeight - 8) + 'px';
+    });
+    document.addEventListener('focusout', (e) => {
+      if (e.target.classList && e.target.classList.contains('cell-edit')) tutup();
+    });
+
+    // Enter: lanjutkan tanda dari baris sebelumnya
+    document.addEventListener('input', (e) => {
+      const input = e.target;
+      if (!input.classList || !input.classList.contains('cell-edit')) return;
+      const enter = e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph' ||
+        (e.inputType === 'insertText' && (e.data === null || e.data === '\n'));
+      const v = input.value, pos = input.selectionStart;
+      if (!enter || v[pos - 1] !== '\n' || v.startsWith('=')) return;
+      const awal = v.slice(0, pos - 1).lastIndexOf('\n') + 1;
+      const baris = v.slice(awal, pos - 1);
+      const m = baris.match(TANDA);
+      if (!m) return;
+      let p;
+      if (baris === m[0]) {            // baris kosong: hentikan daftar
+        input.value = v.slice(0, awal) + v.slice(pos);
+        p = awal;
+      } else {
+        const next = /^\d/.test(m[1]) ? (parseInt(m[1], 10) + 1) + '. ' : m[0];
+        input.value = v.slice(0, pos) + next + v.slice(pos);
+        p = pos + next.length;
+      }
+      input.setSelectionRange(p, p);
+      terapkan(input);
+    });
+  })();
 })(typeof window !== 'undefined' ? window : globalThis);

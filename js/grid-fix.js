@@ -988,4 +988,62 @@
       terapkan(input);
     });
   })();
+
+  // ===== PENCARIAN per kata: diurutkan, tidak ada baris yang hilang =====
+  if (Search) {
+    Search.matchRow = () => true;        // semua baris tetap tampil
+    const PISAH = /[^\p{L}\p{N}]+/u;
+    let cariLalu = '';
+
+    function nilaiBaris(grid, sheet, r, words, frasa) {
+      const hidden = new Set((sheet.view && sheet.view.hiddenCols) || []);
+      const isi = [];
+      sheet.kolom.forEach((k, c) => {
+        if (hidden.has(k.id)) return;
+        const m = (sheet.merges || []).find(m => r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c);
+        const ar = m ? m.s.r : r, ac = m ? m.s.c : c;
+        let t = grid._cellText(sheet, ar, ac);
+        if (!t) return;
+        const cell = sheet.baris[ar].cells[sheet.kolom[ac].id];
+        const nf = cell && cell.format && cell.format.numFormat;
+        if (nf && Grid.K.isNumeric(t)) t += ' ' + grid.formatValue(t, nf);
+        isi.push(t);
+      });
+      if (!isi.length) return -1;                    // baris kosong paling bawah
+      const teks = isi.join(' ').toLowerCase().replace(/\s+/g, ' ');
+      const kata = new Set(teks.split(PISAH));
+      let skor = teks.includes(frasa) ? 1000 : 0;
+      words.forEach(w => {
+        if (teks.includes(w)) skor += 100;
+        if (kata.has(w)) skor += 10;
+      });
+      return skor;
+    }
+
+    const sesudahRender = Grid.afterRender;
+    Grid.afterRender = function(sheet) {
+      sesudahRender.call(this, sheet);
+      const frasa = String(Search.term || '').toLowerCase().trim().replace(/\s+/g, ' ');
+      const baru = frasa !== cariLalu;
+      cariLalu = frasa;
+      if (!frasa) return;
+
+      const table = document.querySelector('#gridContainer table.grid-table');
+      if (!table || !table.tBodies[0]) return;
+      const words = [...new Set(frasa.split(' '))];
+      const beku = (sheet.view && sheet.view.freeze && sheet.view.freeze.rows) || 0;
+      const daftar = [];
+      Array.from(table.tBodies[0].rows).forEach(tr => {
+        const head = tr.querySelector('td[data-rowhead]');
+        if (!head) return;
+        const r = Number(head.dataset.rowhead);
+        if (r >= beku) daftar.push({ tr, r, skor: nilaiBaris(this, sheet, r, words, frasa) });
+      });
+      daftar.sort((a, b) => b.skor - a.skor || a.r - b.r)
+        .forEach(x => table.tBodies[0].appendChild(x.tr));
+
+      const gm = document.querySelector('#gridMain');
+      if (baru && gm) gm.scrollTop = 0;              // langsung lihat hasil teratas
+    };
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

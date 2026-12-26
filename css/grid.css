@@ -294,3 +294,12 @@ td.border-thick {
 
 #fillModeBar:not(.open) { display: none !important; }
 .file-card { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* Teks panjang bisa digulir di sel yang sedang dipilih */
+.grid-table td.selected .cell {
+  overflow-y: auto !important;
+  align-items: flex-start !important;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}

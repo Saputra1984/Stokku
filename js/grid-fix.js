@@ -629,4 +629,114 @@
       }
     }, true);
   }
+
+  // ===== GABUNG SEL tanpa membuang teks =====
+  const sidik = (c) => JSON.stringify([(c && c.v) || '', (c && c.formula) || '']);
+  const salin = (o) => JSON.parse(JSON.stringify(o));
+
+  Grid.mergeCells = function() {
+    const sheet = this.getSheet(); if (!sheet) return;
+    const App = global.Stokku.App;
+    const { minR, maxR, minC, maxC } = this.getSelectionRange();
+    if (minR === maxR && minC === maxC) return toast('Pilih 2 sel atau lebih', 'error');
+    const fz = (sheet.view && sheet.view.freeze && sheet.view.freeze.cols) || 0;
+    if (fz && minC < fz && maxC >= fz) return toast('Gabungan tidak boleh melintasi kolom beku', 'warning');
+
+    this.pushUndo();
+    const asal = [], isi = [], baris = [];
+    for (let r = minR; r <= maxR; r++) {
+      const teks = [];
+      for (let c = minC; c <= maxC; c++) {
+        const cell = sheet.baris[r].cells[sheet.kolom[c].id];
+        if (!cell) continue;
+        asal.push([r - minR, c - minC, salin(cell)]);
+        if (this.isEmptyCell(cell)) continue;
+        let v = cell.formula ? global.Stokku.Formula.evaluate(cell.formula, r, c, sheet).val : cell.v;
+        const nf = cell.format && cell.format.numFormat;
+        if (nf && Grid.K.isNumeric(v)) v = this.formatValue(v, nf);
+        isi.push(cell);
+        teks.push(String(v));
+      }
+      if (teks.length) baris.push(teks.join(' '));
+    }
+
+    const id = sheet.kolom[minC].id;
+    const awal = sheet.baris[minR].cells[id] || { v: '' };
+    let hasil = salin(isi.length === 1 ? isi[0] : awal);
+    if (isi.length > 1) {
+      hasil = { v: baris.join('\n'), format: Object.assign({}, awal.format) };
+      if (baris.length > 1) hasil.format.wrapText = true;
+    }
+    for (let r = minR; r <= maxR; r++) {
+      for (let c = minC; c <= maxC; c++) sheet.baris[r].cells[sheet.kolom[c].id] = { v: '' };
+    }
+    sheet.baris[minR].cells[id] = hasil;
+
+    sheet.merges = (sheet.merges || []).filter(m =>
+      m.e.r < minR || m.s.r > maxR || m.e.c < minC || m.s.c > maxC);
+    sheet.merges.push({ s: { r: minR, c: minC }, e: { r: maxR, c: maxC },
+      asal, hasil: sidik(hasil), h: maxR - minR, w: maxC - minC });
+    S.selStart = { r: minR, c: minC };
+    S.selEnd = { r: maxR, c: maxC };
+    Storage.save(); this.render();
+    if (App) App.closeModals();
+  };
+
+  // pisah sel: teks kembali ke tempat asal kalau isinya belum diubah
+  const pisah = Grid.unmergeCells;
+  Grid.unmergeCells = function() {
+    const sheet = this.getSheet(); if (!sheet) return;
+    const rg = this.getSelectionRange();
+    const lama = (sheet.merges || []).filter(m => hits(m, rg));
+    pisah.call(this);
+    let berubah = false;
+    lama.forEach(m => {
+      if (!m.asal || m.e.r - m.s.r !== m.h || m.e.c - m.s.c !== m.w) return;
+      const at = (r, c) => sheet.baris[m.s.r + r].cells[sheet.kolom[m.s.c + c].id];
+      if (sidik(at(0, 0)) !== m.hasil) return;
+      if (m.asal.some(([r, c]) => (r || c) && !this.isEmptyCell(at(r, c)))) return;
+      m.asal.forEach(([r, c, cell]) => {
+        sheet.baris[m.s.r + r].cells[sheet.kolom[m.s.c + c].id] = cell;
+      });
+      berubah = true;
+    });
+    if (berubah) { Storage.save(); this.render(); }
+  };
+
+  // ===== PASKAN TEKS: baris/gabungan dibungkus ke bawah, lebar tetap =====
+  const paskan = Grid.tidySelection;
+  Grid.tidySelection = function(kind) {
+    const sheet = this.getSheet(); if (!sheet) return;
+    const sc = this._selScope(sheet);
+    if (kind !== 'fittext' || (sc.wholeCols && !sc.wholeRows)) return paskan.call(this, kind);
+    const hidden = new Set((sheet.view && sheet.view.hiddenCols) || []);
+
+    const ubah = this._withUndo(() => {
+      for (let r = sc.r0; r <= sc.r1; r++) {
+        for (let c = sc.c0; c <= sc.c1; c++) {
+          const m = (sheet.merges || []).find(m => r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c);
+          const ar = m ? m.s.r : r, ac = m ? m.s.c : c;
+          const cell = sheet.baris[ar].cells[sheet.kolom[ac].id];
+          if (!cell || this.isEmptyCell(cell)) continue;
+          const v = cell.formula ? global.Stokku.Formula.evaluate(cell.formula, ar, ac, sheet).val : cell.v;
+          if (Grid.K.isNumeric(v)) continue;
+          let lebar = 0;
+          for (let k = ac; k <= (m ? m.e.c : ac); k++) {
+            if (!hidden.has(sheet.kolom[k].id)) lebar += sheet.kolom[k].width || 120;
+          }
+          const text = String(v);
+          if (text.indexOf('\n') !== -1 || this._measure(text, cell.format) + this._pad() > lebar) {
+            cell.format = Object.assign({}, cell.format, { wrapText: true });
+            delete cell.collapsed;
+          }
+        }
+      }
+      this._fitRowHeights(sheet, sc.r0, sc.r1);
+      return true;
+    });
+
+    if (!ubah) return toast('✅ Sudah pas');
+    Storage.save(); this.render();
+    toast('✨ Teks dipaskan');
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -739,4 +739,66 @@
     Storage.save(); this.render();
     toast('✨ Teks dipaskan');
   };
+
+  // ===== BARIS BARU mengikuti format baris sebelahnya =====
+  function warisi(sheet, baru, dariAtas) {
+    const src = dariAtas ? baru - 1 : baru + 1;
+    if (!sheet.baris[src] || !sheet.baris[baru]) return false;
+    let ada = false;
+    sheet.kolom.forEach((k, c) => {
+      const m = (sheet.merges || []).find(m =>
+        src >= m.s.r && src <= m.e.r && c >= m.s.c && c <= m.e.c);
+      const cell = m ? sheet.baris[m.s.r].cells[sheet.kolom[m.s.c].id] : sheet.baris[src].cells[k.id];
+      if (!cell || !cell.format) return;
+      const format = JSON.parse(JSON.stringify(cell.format));
+      if (format.bd) {                       // sambungkan garis antar baris
+        const dekat = dariAtas ? 't' : 'b';
+        const tepi = format.bd[dariAtas ? 'b' : 't'];
+        if (tepi) format.bd[dekat] = Object.assign({}, tepi);
+        else delete format.bd[dekat];
+      }
+      const target = sheet.baris[baru].cells[k.id] || { v: '' };
+      sheet.baris[baru].cells[k.id] = Object.assign({}, target, { format });
+      ada = true;
+    });
+    return ada;
+  }
+
+  // tombol "+ Tambah Baris"
+  const tambahBaris = Grid.addRow;
+  Grid.addRow = function() {
+    tambahBaris.call(this);
+    const sheet = this.getSheet();
+    if (sheet && warisi(sheet, sheet.baris.length - 1, true)) { Storage.save(); this.render(); }
+  };
+
+  // Tab di ujung tabel yang menambah baris otomatis
+  const tabBaris = Grid.moveNext;
+  Grid.moveNext = function(target) {
+    const sheet = this.getSheet();
+    const jumlah = sheet ? sheet.baris.length : 0;
+    tabBaris.call(this, target);
+    if (!sheet || sheet.baris.length <= jumlah) return;
+    if (!warisi(sheet, sheet.baris.length - 1, true)) return;
+    Storage.save();
+    S.isEditing = false;
+    this.render();
+    this.startEdit();
+  };
+
+  // "Insert Baris" di Aksi Lanjutan
+  const menuBaris = Grid.openMoreMenu;
+  Grid.openMoreMenu = function() {
+    menuBaris.call(this);
+    const sheet = this.getSheet();
+    const btn = document.querySelector('#gmInsertRow');
+    if (!sheet || !btn) return;
+    const run = btn.onclick;
+    btn.onclick = (e) => {
+      const lama = new Set(sheet.baris.map(b => b.id));
+      run.call(btn, e);
+      const i = sheet.baris.findIndex(b => !lama.has(b.id));
+      if (i >= 0 && warisi(sheet, i, i > 0)) { Storage.save(); this.render(); }
+    };
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

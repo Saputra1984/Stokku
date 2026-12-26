@@ -853,6 +853,7 @@
     $('#tbShare')?.addEventListener('click', openShareModal);
 
     $('#shareFormat')?.addEventListener('change', updateSharePreview);
+    $('#shareColNames')?.addEventListener('change', updateSharePreview);
     $('#btnShareCopy')?.addEventListener('click', async () => {
       const ok = await copyText($('#sharePreview').value);
       toast(ok ? '✅ Tersalin' : '❌ Gagal menyalin', ok ? 'success' : 'error');

@@ -373,4 +373,21 @@
       canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Gagal membuat PNG')), 'image/png');
     });
   };
+
+  // ===== Chat WA tanpa nama kolom: [nilai] [nilai] =====
+  const chatLama = Share.buildText;
+  Share.buildText = function(file, rows, colIds, format) {
+    const cek = global.document && document.getElementById('shareColNames');
+    const cols = getSelectedCols(file, colIds);
+    if (format !== 'chat' || !cek || cek.checked || !rows || !rows.length || !cols.length) {
+      return chatLama.call(this, file, rows, colIds, format);
+    }
+    let text = `📋 *Daftar Data* (${new Date().toLocaleDateString('id-ID')})\n━━━━━━━━━━━━━━━\n`;
+    let no = 0;
+    layout(file, rows, cols).forEach(line => {
+      const vals = line.filter(x => x.first).map(x => String(displayValue(x.cell, file)));
+      if (vals.some(v => v !== '')) text += `${++no}. ` + vals.map(v => `[${v || '-'}]`).join(' ') + '\n';
+    });
+    return text;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

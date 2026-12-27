@@ -81,6 +81,9 @@
 
   function frame() {
     App.hideFloatingOverlays();
+    if (!history.state || history.state.stk !== 'file') {
+      history.pushState({ stk: 'file' }, '', location.hash || '#/');
+    }
     box.classList.add('open');
     tools.innerHTML = ''; body.innerHTML = '';
     tools.appendChild(btn('← Beranda', () => { hide(); App.navigate('#/'); }));
@@ -121,10 +124,13 @@
         title: 'Ganti Nama', label: 'Nama Catatan', value: f.nama,
         onOk: (v) => { if (Storage.renameFile(f.id, v || '')) { App.closeModals(); drawTabs(); } }
       })),
-      btn('Hapus', () => App.promptConfirm({
-        title: 'Hapus Catatan', msg: 'Hapus "' + f.nama + '"?',
-        onOk: () => { App.closeModals(); Storage.deleteFile(f.id); closeTab(f.id); }
-      }))
+      btn('Hapus', () => {
+        if (f.locked) return App.toast('🔒 File digembok. Buka gemboknya dulu.', 'error');
+        App.promptConfirm({
+          title: 'Hapus Catatan', msg: 'Hapus "' + f.nama + '"?',
+          onOk: () => { App.closeModals(); Storage.deleteFile(f.id); closeTab(f.id); }
+        });
+      })
     );
     body.appendChild(area);
   }
@@ -177,18 +183,57 @@
   }
 
   const picker = el('input');
-  picker.type = 'file'; picker.accept = '.docx,.pdf'; picker.style.display = 'none';
+  picker.type = 'file';
+  picker.accept = '.docx,.pdf,.txt,.md,.log,.csv,text/plain,text/csv,text/comma-separated-values';
+  picker.style.display = 'none';
   document.body.appendChild(picker);
+
+  const bersih = async (file) => (await file.text()).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+
+  async function openText(file) {
+    if (file.size > 1024 * 1024) throw new Error('File teks maksimal 1 MB');
+    const text = await bersih(file);
+    const f = Storage.createFile(file.name, 'text');
+    f.text = text;
+    if (!Storage.save()) { Storage.deleteFile(f.id); throw new Error('Penyimpanan penuh'); }
+    showNote(f);
+  }
+
+  async function openCsv(file) {
+    if (file.size > 1024 * 1024) throw new Error('File CSV maksimal 1 MB');
+    const text = await bersih(file);
+    const awal = text.split('\n')[0];
+    const sep = [';', '\t', ','].sort((a, b) => awal.split(b).length - awal.split(a).length)[0];
+    const rows = Grid.parseDelimited(text, sep);
+    const lebar = Math.max(...rows.map(r => r.length));
+    if (lebar > Grid.K.MAX_COLS || rows.length > 2000) throw new Error('CSV maksimal 50 kolom dan 2000 baris');
+
+    const f = Storage.createFile(file.name.replace(/\.csv$/i, ''), 'excel');
+    const sheet = f.sheets[0];
+    for (let c = 0; c < lebar; c++) sheet.kolom.push({ id: Storage.uid('c'), label: '', width: 120 });
+    rows.forEach(r => {
+      const cells = {};
+      sheet.kolom.forEach((k, c) => { cells[k.id] = { v: r[c] || '' }; });
+      sheet.baris.push({ id: Storage.uid('r'), cells });
+    });
+    if (!Storage.save()) { Storage.deleteFile(f.id); throw new Error('Penyimpanan penuh'); }
+    App.navigate('#/file/' + f.id);
+  }
+
   picker.addEventListener('change', async () => {
     const file = picker.files[0];
     picker.value = '';
     if (!file) return;
-    const name = file.name.toLowerCase();
-    if (!/\.(docx|pdf)$/.test(name)) return App.toast('Hanya .docx dan .pdf', 'error');
+    const ext = file.name.toLowerCase().split('.').pop();
+    if (!['docx', 'pdf', 'txt', 'md', 'log', 'csv'].includes(ext)) {
+      return App.toast('Jenis file belum didukung', 'error');
+    }
     App.toast('⏳ Membuka file...');
     try {
+      if (ext === 'csv') return await openCsv(file);
+      if (ext !== 'docx' && ext !== 'pdf') return await openText(file);
       const data = await file.arrayBuffer();
-      const result = name.endsWith('.pdf') ? await readPdf(data) : await readWord(data);
+      const result = ext === 'pdf' ? await readPdf(data) : await readWord(data);
       const id = 'doc:' + (++docNo);
       docs[id] = Object.assign({ name: file.name }, result);
       show(id);
@@ -209,7 +254,7 @@
     content.innerHTML = '';
     const item = (text, fn) => content.appendChild(btn(text, () => { App.closeModals(); fn(); }, 'menu-item'));
     item('📝 Catatan Teks Kosong', newNote);
-    item('📄 Buka Word / PDF', () => picker.click());
+    item('📄 Buka File', () => picker.click());
     Storage.getFiles().forEach(f => item(f.nama, () => show(f.id)));
     item('Batal', () => {});
     modal.classList.add('active');
@@ -223,7 +268,7 @@
   if (fab) {
     fab.append(
       btn('📝 Catatan Teks Kosong', () => { App.closeModals(); newNote(); }, 'menu-item'),
-      btn('📄 Buka Word / PDF', () => { App.closeModals(); picker.click(); }, 'menu-item')
+      btn('📄 Buka File', () => { App.closeModals(); picker.click(); }, 'menu-item')
     );
   }
 
@@ -231,7 +276,7 @@
   const baseInit = Grid.init;
   Grid.init = function(id) {
     const f = Storage.getFile(id);
-    if (f && f.mode === 'text') { App.navigate('#/'); setTimeout(() => showNote(f), 50); return; }
+    if (f && f.mode === 'text') { showNote(f); return; }
     baseInit.call(this, id);
     hide(); addTab(id);
   };

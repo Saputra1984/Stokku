@@ -17,7 +17,7 @@
     ['Batal','@batal'], ['←','@kiri'], ['→','@kanan'], [',',','], ['↵','@enter']
   ];
   const FX = [
-    ...['SUM','AVG','MIN','MAX','COUNT','IF','AND','OR','NOT'].map(n => [n, '@f:' + n]),
+    ...['SUM','AVG','MIN','MAX','COUNT','IF','AND','OR','NOT','SUMIF','COUNTIF','ROUND','IFERROR','VLOOKUP'].map(n => [n, '@f:' + n]),
     ['"','"'], ['>','>'], ['<','<'], ['>=','>='], ['<=','<='], ['<>','<>'], ['^','^'], ['$','$'],
     ['⌫','@hapus'], ['Kembali','@utama']
   ];

@@ -47,6 +47,35 @@
   };
   FUNCS.AVERAGE = FUNCS.AVG;
 
+  const cocok = (x, krit) => {
+    const m = String(krit ?? '').match(/^(<>|<=|>=|=|<|>)?([\s\S]*)$/);
+    const op = m[1] || '=', t = m[2], isi = x === null ? '' : String(x);
+    if (isNum(t) && isNum(isi)) return compare(op, Number(isi), Number(t));
+    const sama = isi.toLowerCase() === t.toLowerCase();
+    return op === '=' ? sama : op === '<>' ? !sama : false;
+  };
+  FUNCS.COUNTIF = a => [].concat(a[0]).filter(x => cocok(x, a[1])).length;
+  FUNCS.SUMIF = a => {
+    const jumlah = [].concat(a.length > 2 ? a[2] : a[0]);
+    return [].concat(a[0]).reduce((t, x, i) =>
+      cocok(x, a[1]) && typeof jumlah[i] === 'number' ? t + jumlah[i] : t, 0);
+  };
+  FUNCS.ROUND = a => {
+    const v = num(a[0]), f = Math.pow(10, a.length > 1 ? num(a[1]) : 0);
+    return Math.sign(v) * Math.round(Math.abs(v) * f + 1e-9) / f;
+  };
+  FUNCS.VLOOKUP = a => {
+    const [kunci, tabel, kolom] = a;
+    const w = tabel && tabel.w, k = Math.trunc(num(kolom));
+    if (!w) fail('#VALUE!');
+    if (k < 1 || k > w) fail('#REF!');
+    const cari = String(kunci ?? '').toLowerCase();
+    for (let i = 0; i < tabel.length; i += w) {
+      if (tabel[i] !== null && String(tabel[i]).toLowerCase() === cari) return tabel[i + k - 1];
+    }
+    fail('#N/A');
+  };
+
   function compare(op, a, b) {
     if (Array.isArray(a) || Array.isArray(b)) fail('#VALUE!');
     if (a === null) a = typeof b === 'string' ? '' : 0;
@@ -126,6 +155,15 @@
       }
       if (tk.t !== 'name') fail();
       if (tk.v === 'TRUE' || tk.v === 'FALSE') return () => tk.v === 'TRUE';
+      if (tk.v === 'IFERROR') {
+        need('(');
+        const a = expr(); need(',');
+        const b = expr(); need(')');
+        return (ctx) => {
+          try { return a(ctx); }
+          catch (e) { if (e && e.code) return b(ctx); throw e; }
+        };
+      }
       const isIf = tk.v === 'IF';
       if (!isIf && !Object.prototype.hasOwnProperty.call(FUNCS, tk.v)) fail();
       need('(');
@@ -184,6 +222,7 @@
             for (let r = Math.min(a.r, b.r); r <= Math.max(a.r, b.r); r++) {
               for (let c = Math.min(a.c, b.c); c <= Math.max(a.c, b.c); c++) out.push(value(r, c));
             }
+            out.w = Math.abs(b.c - a.c) + 1;
             return out;
           }
         });

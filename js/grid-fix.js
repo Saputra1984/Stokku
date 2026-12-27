@@ -1046,4 +1046,93 @@
       if (baru && gm) gm.scrollTop = 0;              // langsung lihat hasil teratas
     };
   }
+
+  // ===== WARNA OTOMATIS: satu baris diwarnai dari hasil kolom Warna =====
+  const RGB = { merah: '239,68,68', kuning: '234,179,8', hijau: '34,197,94' };
+
+  function warnaBaris(grid, sheet, r, atur) {
+    const c = sheet.kolom.findIndex(k => k.id === atur.colId);
+    if (c < 0 || !sheet.baris[r]) return null;
+    const cell = sheet.baris[r].cells[atur.colId];
+    if (!cell) return null;
+    let v = cell.v;
+    if (cell.formula) {
+      // stok yang dirujuk masih kosong: polos
+      const ref = cell.formula.replace(/"[^"]*"/g, '')
+        .match(/\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?(?![\w(])/i);
+      if (ref) {
+        const c1 = grid.colIndex(ref[1].toUpperCase()), r1 = ref[2] - 1;
+        const c2 = ref[3] ? grid.colIndex(ref[3].toUpperCase()) : c1;
+        const r2 = ref[4] ? ref[4] - 1 : r1;
+        let ada = false;
+        for (let y = Math.min(r1, r2); y <= Math.max(r1, r2) && !ada; y++) {
+          for (let x = Math.min(c1, c2); x <= Math.max(c1, c2); x++) {
+            if (sheet.baris[y] && sheet.kolom[x] && grid._cellText(sheet, y, x) !== '') { ada = true; break; }
+          }
+        }
+        if (!ada) return null;
+      }
+      v = global.Stokku.Formula.evaluate(cell.formula, r, c, sheet).val;
+    }
+    if (!Grid.K.isNumeric(v)) return null;
+    const n = Number(v);
+    return n <= atur.merah ? 'merah' : n <= atur.kuning ? 'kuning' : 'hijau';
+  }
+
+  function warnai(grid, sheet) {
+    if (!sheet) return;
+    const atur = sheet.view && sheet.view.warna;
+    document.querySelectorAll('#gridContainer td[data-col]').forEach(td => {
+      if (td.dataset.warna) { td.style.backgroundImage = ''; delete td.dataset.warna; }
+      if (!atur) return;
+      const r = Number(td.dataset.row), col = sheet.kolom[Number(td.dataset.col)];
+      const cell = col && sheet.baris[r] && sheet.baris[r].cells[col.id];
+      const manual = cell && cell.format && cell.format.bgColor;
+      if (manual && manual !== 'transparent') return;        // warna sendiri dipertahankan
+      const w = warnaBaris(grid, sheet, r, atur);
+      if (!w) return;
+      const rgba = `rgba(${RGB[w]},.28)`;
+      td.style.backgroundImage = `linear-gradient(${rgba},${rgba})`;
+      td.dataset.warna = '1';
+    });
+  }
+
+  const renderWarna = Grid.afterRender;
+  Grid.afterRender = function(sheet) { renderWarna.call(this, sheet); warnai(this, sheet); };
+
+  const tabWarna = Grid.moveNext;
+  Grid.moveNext = function(target) { tabWarna.call(this, target); warnai(this, this.getSheet()); };
+
+  function aturWarna() {
+    const sheet = Grid.getSheet(), App = global.Stokku.App;
+    const col = sheet && sheet.kolom[Grid._menuCol];
+    if (!col || !App) return;
+    const lama = sheet.view && sheet.view.warna;
+    App.promptInput({
+      title: '🎨 Warna Otomatis', label: 'Batas merah,kuning (kosongkan untuk mematikan)',
+      value: lama && lama.colId === col.id ? lama.merah + ',' + lama.kuning : '3,5',
+      okText: 'Terapkan',
+      onOk: (val) => {
+        const a = String(val).trim().split(/[,;\s]+/).map(Number);
+        const mati = !String(val).trim();
+        if (!mati && !(a.length === 2 && a.every(isFinite) && a[0] < a[1])) {
+          return toast('Isi dua angka, contoh: 3,5', 'error');
+        }
+        Grid.pushUndo();
+        const view = sheet.view || (sheet.view = {});
+        if (mati) delete view.warna;
+        else view.warna = { colId: col.id, merah: a[0], kuning: a[1] };
+        Storage.save(); App.closeModals(); Grid.render();
+        toast(mati ? 'Warna otomatis dimatikan' : '🎨 Warna otomatis aktif');
+      }
+    });
+  }
+
+  const menuKolom = document.querySelector('#modalColMenu .modal-content');
+  if (menuKolom) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'menu-item'; b.textContent = '🎨 Warna Otomatis';
+    b.onclick = () => { global.Stokku.App.closeModals(); aturWarna(); };
+    menuKolom.insertBefore(b, document.querySelector('#cmDelete'));
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

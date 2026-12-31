@@ -14,7 +14,7 @@
     ['4','4'], ['5','5'], ['6','6'], ['×','*'], ['%','%'],
     ['1','1'], ['2','2'], ['3','3'], ['−','-'], ['&','&'],
     ['0','0'], ['000','000'], ['.','.'], ['+','+'], ['=','='],
-    ['Batal','@batal'], ['←','@kiri'], ['→','@kanan'], [',',','], ['↵','@enter']
+    ['Batal','@batal'], ['←','@kiri'], ['→','@kanan'], [',',','], ['↵','@enter'], ['Spasi',' ']
   ];
   const FX = [
     ...['SUM','AVG','MIN','MAX','COUNT','COUNTA','IF','AND','OR','NOT','IFERROR','SUMIF','COUNTIF','SUMPRODUCT','VLOOKUP','ROUND','ROUNDUP','ROUNDDOWN','INT','ABS','MOD'].map(n => [n, '@f:' + n]),
@@ -57,6 +57,10 @@
 
   function tekan(v) {
     const el = editor(); if (!el) return;
+    if (v === '(') return isi('()', 1);
+    if (v === ')' && el.value[el.selectionStart] === ')') {
+      return el.setSelectionRange(el.selectionStart + 1, el.selectionStart + 1);
+    }
     if (v[0] !== '@') return isi(v);
     const a = el.selectionStart, b = el.selectionEnd;
     if (v === '@hapus') {
@@ -75,7 +79,7 @@
         el.value = '=' + el.value;
         el.setSelectionRange(p + 1, p + 1);
       }
-      isi(v.slice(3) + '(');
+      isi(v.slice(3) + '()', 1);
       gambar(UTAMA);
     }
     else if (v === '@abc') ganti(false);
@@ -93,7 +97,11 @@
 
   function gambar(daftar) {
     pad.innerHTML = '';
-    daftar.forEach(([label, v]) => pad.appendChild(tombol(label, () => tekan(v))));
+    daftar.forEach(([label, v]) => {
+      const b = tombol(label, () => tekan(v));
+      if (label === 'Spasi') b.style.gridColumn = '1 / -1';
+      pad.appendChild(b);
+    });
   }
   gambar(UTAMA);
 

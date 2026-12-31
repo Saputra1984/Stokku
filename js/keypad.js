@@ -17,14 +17,14 @@
     ['Batal','@batal'], ['←','@kiri'], ['→','@kanan'], [',',','], ['↵','@enter']
   ];
   const FX = [
-    ...['SUM','AVG','MIN','MAX','COUNT','IF','AND','OR','NOT','SUMIF','COUNTIF','ROUND','IFERROR','VLOOKUP'].map(n => [n, '@f:' + n]),
+    ...['SUM','AVG','MIN','MAX','COUNT','COUNTA','IF','AND','OR','NOT','IFERROR','SUMIF','COUNTIF','SUMPRODUCT','VLOOKUP','ROUND','ROUNDUP','ROUNDDOWN','INT','ABS','MOD'].map(n => [n, '@f:' + n]),
     ['"','"'], ['>','>'], ['<','<'], ['>=','>='], ['<=','<='], ['<>','<>'], ['^','^'], ['$','$'],
     ['⌫','@hapus'], ['Kembali','@utama']
   ];
 
   const css = document.createElement('style');
   css.textContent =
-    '#keypad{display:none;flex-shrink:0;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px;' +
+    '#keypad{max-height:45vh;overflow-y:auto;display:none;flex-shrink:0;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px;' +
     'background:var(--bg-alt);border-top:1px solid var(--border)}' +
     '#keypad button{height:40px;border:1px solid var(--border);border-radius:8px;background:var(--bg);' +
     'color:var(--fg);font-size:17px;touch-action:manipulation}';

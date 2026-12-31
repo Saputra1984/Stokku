@@ -47,6 +47,27 @@
   };
   FUNCS.AVERAGE = FUNCS.AVG;
 
+  const bulat = (a, cara) => {
+    const v = num(a[0]), f = Math.pow(10, a.length > 1 ? num(a[1]) : 0);
+    return Math.sign(v) * cara(Math.abs(v) * f) / f;
+  };
+  FUNCS.ROUNDUP = a => bulat(a, x => Math.ceil(x - 1e-9));
+  FUNCS.ROUNDDOWN = a => bulat(a, x => Math.floor(x + 1e-9));
+  FUNCS.INT = a => Math.floor(num(a[0]));
+  FUNCS.ABS = a => Math.abs(num(a[0]));
+  FUNCS.MOD = a => {
+    const x = num(a[0]), y = num(a[1]);
+    if (y === 0) fail('#DIV/0!');
+    return x - y * Math.floor(x / y);
+  };
+  FUNCS.COUNTA = a => flat(a).length;
+  FUNCS.SUMPRODUCT = a => {
+    const daftar = a.map(x => [].concat(x));
+    if (!daftar.length || daftar.some(d => d.length !== daftar[0].length)) fail('#VALUE!');
+    return daftar[0].reduce((total, _, i) =>
+      total + daftar.reduce((kali, d) => kali * (typeof d[i] === 'number' ? d[i] : 0), 1), 0);
+  };
+
   const cocok = (x, krit) => {
     const m = String(krit ?? '').match(/^(<>|<=|>=|=|<|>)?([\s\S]*)$/);
     const op = m[1] || '=', t = m[2], isi = x === null ? '' : String(x);

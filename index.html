@@ -565,15 +565,38 @@
       <code>=</code> (sama dengan), <code>&lt;&gt;</code> (tidak sama), <code>&gt;</code>, <code>&lt;</code>, <code>&gt;=</code>, <code>&lt;=</code><br><br>
       <b style="color:var(--accent)">Gabung Teks</b><br>
       Gunakan <code>&amp;</code>. Cth: <code>=A2 &amp; " - " &amp; B2</code>
+      <br><br><b style="color:var(--accent)">Fungsi lain</b><br>
+      <code>=SUMIF(A1:A9,"Sabun",B1:B9)</code><br>
+      <code>=COUNTIF(B1:B9,"&gt;5")</code><br>
+      <code>=VLOOKUP("Sabun",A1:C9,3)</code><br>
+      <code>=IFERROR(A1/B1,0)</code><br>
+      <code>=ROUNDUP(A1,-2)</code><br>
+      <code>=MOD(A1,12)</code><br>
+      <code>=SUMPRODUCT(B1:B9,C1:C9)</code>
     </div>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-      <button class="btn" data-fx="=SUM("><b>SUM</b></button>
-      <button class="btn" data-fx="=AVG("><b>AVG</b></button>
-      <button class="btn" data-fx="=MIN("><b>MIN</b></button>
-      <button class="btn" data-fx="=MAX("><b>MAX</b></button>
-      <button class="btn" data-fx="=COUNT("><b>COUNT</b></button>
-      <button class="btn" data-fx="=IF("><b>IF (Logika)</b></button>
-      <button class="btn" data-fx="=" style="grid-column: span 2; color:var(--accent)"><b>Kustom (Mulai =)</b></button>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;max-height:38vh;overflow-y:auto">
+      <button class="btn" data-fx="=SUM(">SUM</button>
+      <button class="btn" data-fx="=AVG(">AVG</button>
+      <button class="btn" data-fx="=MIN(">MIN</button>
+      <button class="btn" data-fx="=MAX(">MAX</button>
+      <button class="btn" data-fx="=COUNT(">COUNT</button>
+      <button class="btn" data-fx="=COUNTA(">COUNTA</button>
+      <button class="btn" data-fx="=IF(">IF</button>
+      <button class="btn" data-fx="=IFERROR(">IFERROR</button>
+      <button class="btn" data-fx="=AND(">AND</button>
+      <button class="btn" data-fx="=OR(">OR</button>
+      <button class="btn" data-fx="=NOT(">NOT</button>
+      <button class="btn" data-fx="=SUMIF(">SUMIF</button>
+      <button class="btn" data-fx="=COUNTIF(">COUNTIF</button>
+      <button class="btn" data-fx="=SUMPRODUCT(" style="font-size:11px">SUMPRODUCT</button>
+      <button class="btn" data-fx="=VLOOKUP(">VLOOKUP</button>
+      <button class="btn" data-fx="=ROUND(">ROUND</button>
+      <button class="btn" data-fx="=ROUNDUP(">ROUNDUP</button>
+      <button class="btn" data-fx="=ROUNDDOWN(" style="font-size:11px">ROUNDDOWN</button>
+      <button class="btn" data-fx="=INT(">INT</button>
+      <button class="btn" data-fx="=ABS(">ABS</button>
+      <button class="btn" data-fx="=MOD(">MOD</button>
+      <button class="btn" data-fx="=" style="grid-column:span 3;color:var(--accent)">Kustom (Mulai =)</button>
     </div>
   </div>
 </div>
@@ -866,7 +889,8 @@
 <script src="js/drive.js"></script>
 <script src="js/doctor.js?v=1"></script>
 <script src="js/pin.js?v=1"></script>
-<script src="js/keypad.js?v=3"></script>
+<script src="js/keypad.js?v=4"></script>
+<script src="js/formulabar.js?v=1"></script>
 <script src="js/app.js?v=5"></script>
 <script src="js/ui-motion.js?v=2"></script>
 <script src="js/docs.js?v=3"></script>

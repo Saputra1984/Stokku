@@ -67,3 +67,10 @@
 .empty-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.4; }
 .empty-title { font-size: 15px; font-weight: 600; color: var(--fg); margin-bottom: 6px; }
 .empty-sub { font-size: 12px; color: var(--fg-muted); line-height: 1.5; }
+
+#view-home, .home-main, #fileList { max-width: 100%; min-width: 0; overflow-x: hidden; }
+#fileList { width: 100%; grid-template-columns: minmax(0, 1fr); }
+.file-card, .file-info { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.file-name { white-space: normal !important; overflow-wrap: anywhere; }
+.file-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-main { padding-bottom: 90px !important; }

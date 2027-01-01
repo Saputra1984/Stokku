@@ -280,4 +280,14 @@
     baseInit.call(this, id);
     hide(); addTab(id);
   };
+
+  // kembali ke layar utama = semua tab ditutup
+  global.addEventListener('popstate', () => {
+    if ((history.state || {}).stk !== 'home' || document.querySelector('.modal.active')) return;
+    open.length = 0;
+    Object.keys(docs).forEach(id => delete docs[id]);
+    active = null;
+    hide();
+    drawTabs();
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -122,4 +122,18 @@
       periksa();
     }
   });
+
+  // ===== warna rumus di bilah atas =====
+  function warnaiBilah() {
+    const nilai = document.querySelector('#fbValue');
+    if (nilai && nilai.textContent.startsWith('=')) nilai.innerHTML = warnai(nilai.textContent).html;
+  }
+  const infoLama = Grid.updateFormulaBar;
+  Grid.updateFormulaBar = function() {
+    infoLama.apply(this, arguments);
+    warnaiBilah();
+  };
+  document.addEventListener('input', e => {
+    if (e.target.classList && e.target.classList.contains('cell-edit')) warnaiBilah();
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

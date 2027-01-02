@@ -106,11 +106,10 @@
   gambar(UTAMA);
 
   // tombol "123" di bilah keyboard
-  const bar = document.querySelector('#tbEditing');
-  if (bar) {
-    const b = tombol('123', () => ganti(!angka));
-    b.className = 'tb-btn';
-    bar.insertBefore(b, bar.firstChild);
+  const num = document.querySelector('#tbNum');
+  if (num) {
+    num.addEventListener('pointerdown', e => e.preventDefault());
+    num.addEventListener('click', () => ganti(!angka));
   }
 
   const mulai = Grid.startEdit;

@@ -1133,4 +1133,41 @@
     b.onclick = () => { global.Stokku.App.closeModals(); aturWarna(); };
     menuKolom.insertBefore(b, document.querySelector('#cmDelete'));
   }
+
+  // ===== ZOOM HALUS =====
+  let cubit = null, frame = 0;
+  const zoomAsli = Grid.setZoom;
+
+  Grid.setZoom = function(z, fx, fy) {
+    const box = document.querySelector('#gridContainer');
+    if (!this._pinching || !box) return zoomAsli.call(this, z, fx, fy);
+    z = Math.max(0.4, Math.min(4, z));
+    if (!cubit) {
+      const kotak = box.getBoundingClientRect(), lama = this.getZoom();
+      cubit = { z, fx, fy };
+      box.style.transformOrigin = `${(fx - kotak.left) / lama}px ${(fy - kotak.top) / lama}px`;
+      box.style.willChange = 'transform';
+      const ov = document.querySelector('#selectionOverlay');
+      if (ov) ov.style.display = 'none';
+    }
+    cubit.z = z;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (cubit) box.style.transform = `scale(${cubit.z / this.getZoom()})`;
+    });
+  };
+
+  const simpanZoom = Grid._saveZoom;
+  Grid._saveZoom = function() {
+    if (cubit) {
+      const box = document.querySelector('#gridContainer'), c = cubit;
+      cubit = null;
+      cancelAnimationFrame(frame); frame = 0;
+      box.style.transform = box.style.transformOrigin = box.style.willChange = '';
+      zoomAsli.call(this, c.z, c.fx, c.fy);
+      this.positionSelectionOverlay();
+    }
+    simpanZoom.call(this);
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

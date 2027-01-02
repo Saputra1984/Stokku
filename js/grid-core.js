@@ -6,7 +6,7 @@
   const Storage = global.Stokku.Storage;
   const Search = global.Stokku.Search;
 
-  const MAX_UNDO = 100;
+  const MAX_UNDO = 30;
   const MAX_COLS = 50;
 
   // Referensi sel: A1, $A1, A$1, $A$1 (bukan nama fungsi seperti LOG10( )

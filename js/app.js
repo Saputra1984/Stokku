@@ -62,8 +62,9 @@
   let currentFileId = null;
   function navigate(hash) {
     hash = hash || '#/';
-    if (hash !== '#/') history.pushState({ stk: 'file' }, '', hash);
-    else if (history.state && history.state.stk === 'file') return history.back();
+    const diFile = history.state && history.state.stk === 'file';
+    if (hash !== '#/') history[diFile ? 'replaceState' : 'pushState']({ stk: 'file' }, '', hash);
+    else if (diFile) return history.back();
     else history.replaceState(history.state, '', '#/');
     handleRoute();
   }
@@ -131,6 +132,7 @@
 
   // Pratinjau kartu: sel pertama yang berisi (bukan hanya A1 yang sering kosong)
   function filePreview(f) {
+    if (f.mode === 'text') return String(f.text || '').slice(0, 80) || 'Tidak ada isi...';
     const sheet0 = (f.sheets && f.sheets[0]) || f;
     if (!sheet0 || !sheet0.baris || !sheet0.kolom) return 'Tidak ada isi...';
     const maxR = Math.min(sheet0.baris.length, 30);
@@ -999,19 +1001,22 @@
     const pushHome = () => history.pushState({ stk: 'home' }, '', '#/');
     window.addEventListener('popstate', () => {
       clearTimeout(exitTimer);
-      if ($('.modal.active')) {        // kembali = tutup jendela dulu
+      const st = (history.state || {}).stk;
+      if ($('.modal.active')) {          // kembali = tutup jendela dulu
         closeModals();
-        if (currentFileId) history.pushState({ stk: 'file' }, '', '#/file/' + currentFileId);
-        else pushHome();
+        if (st === 'base') pushHome();
+        else history.pushState({ stk: 'file' }, '', currentFileId ? '#/file/' + currentFileId : '#/');
         return;
       }
-      if (history.state && history.state.stk === 'base') {
+      if (st === 'base') {
         toast('Tekan sekali lagi untuk keluar');
         exitTimer = setTimeout(() => {
           if (history.state && history.state.stk === 'base') pushHome();
         }, 2000);
         return;
       }
+      $('#dx')?.classList.remove('open');   // tutup catatan / Word / PDF
+      history.replaceState({ stk: 'home' }, '', '#/');   // kembali tidak pernah membuka file
       handleRoute();
     });
 

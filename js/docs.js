@@ -222,15 +222,14 @@
   }
 
   picker.addEventListener('change', async () => {
-    const file = picker.files[0];
-    picker.value = '';
-    if (!file) return;
+  async function bukaFile(file) {
     const ext = file.name.toLowerCase().split('.').pop();
-    if (!['docx', 'pdf', 'txt', 'md', 'log', 'csv'].includes(ext)) {
+    if (!['docx', 'pdf', 'txt', 'md', 'log', 'csv', 'xlsx'].includes(ext)) {
       return App.toast('Jenis file belum didukung', 'error');
     }
     App.toast('⏳ Membuka file...');
     try {
+      if (ext === 'xlsx') return global.Stokku.Excel.importExcel(file);
       if (ext === 'csv') return await openCsv(file);
       if (ext !== 'docx' && ext !== 'pdf') return await openText(file);
       const data = await file.arrayBuffer();
@@ -242,6 +241,24 @@
       console.error(e);
       App.toast('❌ Gagal membuka: ' + e.message, 'error');
     }
+  }
+
+  picker.addEventListener('change', () => {
+    const file = picker.files[0];
+    picker.value = '';
+    if (file) bukaFile(file);
+  });
+
+  // file yang dibagikan dari aplikasi lain
+  global.addEventListener('load', async () => {
+    if (!global.caches) return;
+    const inbox = await caches.open('share-inbox');
+    const res = await inbox.match('./shared-file');
+    if (!res) return;
+    const blob = await res.blob();
+    await inbox.delete('./shared-file');
+    const nama = decodeURIComponent(res.headers.get('x-name') || 'file');
+    bukaFile(new File([blob], nama, { type: blob.type }));
   });
 
   // ---------- Tombol + ----------

@@ -296,6 +296,8 @@
     </div>
   
     <div class="tb-group" id="tbEditing" style="display:none">
+      <button type="button" class="tb-btn" id="tbNum">123</button>
+      <button type="button" class="tb-btn" id="tbList">☰1</button>
       <button type="button" class="tb-btn" id="tbTabNext" title="Tab ke Samping" style="color:var(--accent)">
         <svg class="ico"><use href="#ic-tab"/></svg>
       </button>
@@ -873,6 +875,46 @@
   </div>
 </div>
 
+<div id="noteBar" style="display:none">
+  <div class="nb-row">
+    <button type="button" class="btn" id="nbSave">💾 Simpan</button>
+    <button type="button" class="btn" data-cmd="undo">↶</button>
+    <button type="button" class="btn" data-cmd="redo">↷</button>
+    <button type="button" class="btn" id="nbCopy">Salin</button>
+    <button type="button" class="btn" id="nbRename">Nama</button>
+    <button type="button" class="btn" id="nbDelete">Hapus</button>
+  </div>
+  <div class="nb-row">
+    <button type="button" class="btn" data-cmd="bold"><b>B</b></button>
+    <button type="button" class="btn" data-cmd="italic"><i>I</i></button>
+    <button type="button" class="btn" data-cmd="underline"><u>U</u></button>
+    <select class="form-input" data-cmd="fontName">
+      <option value="">Font</option><option>Arial</option><option>Times New Roman</option>
+      <option>Courier New</option><option>Comic Neue</option><option>Playfair Display</option>
+    </select>
+    <select class="form-input" data-cmd="fontSize">
+      <option value="">Ukuran</option><option value="2">13</option><option value="3">16</option>
+      <option value="4">18</option><option value="5">24</option><option value="6">32</option>
+    </select>
+    <label class="btn">A<input type="color" data-cmd="foreColor" value="#d33333"></label>
+    <label class="btn">🖍<input type="color" data-cmd="hiliteColor" value="#ffff00"></label>
+    <button type="button" class="btn" data-cmd="justifyLeft">⇤</button>
+    <button type="button" class="btn" data-cmd="justifyCenter">↔</button>
+    <button type="button" class="btn" data-cmd="justifyRight">⇥</button>
+    <button type="button" class="btn" data-cmd="insertOrderedList">1.</button>
+    <button type="button" class="btn" data-cmd="insertUnorderedList">•</button>
+    <button type="button" class="btn" id="nbIndent">¶ Masuk</button>
+  </div>
+  <div class="nb-row">
+    <button type="button" class="btn" id="nbTable">▦ Tabel</button>
+    <button type="button" class="btn" data-tabel="baris">+ Baris</button>
+    <button type="button" class="btn" data-tabel="kolom">+ Kolom</button>
+    <button type="button" class="btn" data-tabel="hapusBaris">− Baris</button>
+    <button type="button" class="btn" data-tabel="hapusKolom">− Kolom</button>
+    <button type="button" class="btn" data-tabel="hapusTabel">Hapus Tabel</button>
+  </div>
+</div>
+
 <!-- ============ SCRIPTS ============ -->
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -885,15 +927,16 @@
 <script src="js/grid-ui.js?v=19h"></script>
 <script src="js/grid-data.js?v=19h"></script>
 <script src="js/grid-extra.js?v=19h"></script>
-<script src="js/grid-fix.js?v=14"></script>
+<script src="js/grid-fix.js?v=15"></script>
 <script src="js/drive.js"></script>
 <script src="js/doctor.js?v=1"></script>
 <script src="js/pin.js?v=1"></script>
-<script src="js/keypad.js?v=4"></script>
-<script src="js/formulabar.js?v=1"></script>
+<script src="js/keypad.js?v=6"></script>
+<script src="js/formulabar.js?v=2"></script>
 <script src="js/warnarumus.js?v=2"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/note.js?v=2"></script>
+<script src="js/app.js?v=6"></script>
 <script src="js/ui-motion.js?v=2"></script>
-<script src="js/docs.js?v=4"></script>
+<script src="js/docs.js?v=5"></script>
 </body>
 </html>

@@ -911,10 +911,8 @@
     if (!bar || !bar.querySelector) return;
     const TANDA = /^(\d+\.|[•*\-#]) /;
 
-    const tombol = document.createElement('button');
-    tombol.type = 'button'; tombol.className = 'tb-btn';
-    tombol.title = 'Daftar'; tombol.textContent = '☰1';
-    bar.insertBefore(tombol, document.querySelector('#tbEsc'));
+    const tombol = document.querySelector('#tbList');
+    if (!tombol) return;
 
     const menu = document.createElement('div');
     menu.style.cssText = 'position:fixed;left:8px;right:8px;z-index:80;display:none;gap:6px;padding:8px;' +

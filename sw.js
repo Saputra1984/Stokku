@@ -1,8 +1,8 @@
-const CACHE = 'stokku-v4';
+const CACHE = 'stokku-v5';
 
 const CSS = ['base', 'layout', 'component', 'modal', 'grid', 'toolbar', 'ui-motion'];
 const JS = ['storage', 'formula', 'search', 'share', 'excel', 'grid-core', 'grid-ui', 'grid-data',
-  'grid-extra', 'grid-fix', 'drive', 'doctor', 'pin', 'keypad', 'formulabar', 'warnarumus', 'app', 'ui-motion', 'docs'];
+  'grid-extra', 'grid-fix', 'drive', 'doctor', 'pin', 'keypad', 'formulabar', 'warnarumus', 'app', 'ui-motion', 'docs', 'note'];
 
 const LOCAL = ['./', './index.html', './manifest.json', './icon-stokku-192.png', './icon-stokku-512.png']
   .concat(CSS.map(n => './css/' + n + '.css'), JS.map(n => './js/' + n + '.js'));

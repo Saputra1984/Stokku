@@ -106,6 +106,7 @@
 
   function showNote(f) {
     frame(); addTab(f.id);
+    if (global.Stokku.Note) return global.Stokku.Note.mount(f, tools, body, { copyAll, closeTab, drawTabs });
     const area = el('textarea');
     area.value = f.text || '';
     area.placeholder = 'Tulis atau tempel di sini...';

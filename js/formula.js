@@ -86,15 +86,26 @@
     return Math.sign(v) * Math.round(Math.abs(v) * f + 1e-9) / f;
   };
   FUNCS.VLOOKUP = a => {
-    const [kunci, tabel, kolom] = a;
+    const [kunci, tabel, kolom, rentang] = a;
     const w = tabel && tabel.w, k = Math.trunc(num(kolom));
     if (!w) fail('#VALUE!');
     if (k < 1 || k > w) fail('#REF!');
-    const cari = String(kunci ?? '').toLowerCase();
+    if (kunci === null || kunci === '') fail('#N/A');
+
+    const banding = (x, y) => isNum(String(x)) && isNum(String(y))
+      ? Number(x) - Number(y)
+      : String(x).toLowerCase().localeCompare(String(y).toLowerCase());
+
+    let cocok = -1;
     for (let i = 0; i < tabel.length; i += w) {
-      if (tabel[i] !== null && String(tabel[i]).toLowerCase() === cari) return tabel[i + k - 1];
+      if (tabel[i] === null) continue;
+      const d = banding(tabel[i], kunci);
+      if (!rentang) { if (d === 0) { cocok = i; break; } }
+      else if (d <= 0) cocok = i;      // batas terakhir yang belum terlewati
+      else break;
     }
-    fail('#N/A');
+    if (cocok < 0) fail('#N/A');
+    return tabel[cocok + k - 1];
   };
 
   function compare(op, a, b) {

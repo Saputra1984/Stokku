@@ -75,7 +75,10 @@
   const toolbar = Grid.updateToolbar;
   Grid.updateToolbar = function() { toolbar.call(this); rapikan(); };
   const info = Grid.updateFormulaBar;
-  Grid.updateFormulaBar = function() { info.apply(this, arguments); rapikan(); };
+  Grid.updateFormulaBar = function() {
+    info.apply(this, arguments); rapikan();
+    requestAnimationFrame(() => Grid.positionSelectionOverlay());   // tinggi bilah bisa berubah
+  };
 
   // ---------- kurung berpasangan ----------
   const sisip = (el, teks, mundur) => {

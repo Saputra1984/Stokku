@@ -1,4 +1,4 @@
-const CACHE = 'stokku-v5';
+const CACHE = 'stokku-v6';
 
 const CSS = ['base', 'layout', 'component', 'modal', 'grid', 'toolbar', 'ui-motion'];
 const JS = ['storage', 'formula', 'search', 'share', 'excel', 'grid-core', 'grid-ui', 'grid-data',
@@ -44,6 +44,23 @@ const save = (req, res) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  // file dari menu Bagikan: simpan sementara, lalu buka aplikasi
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-target')) {
+    e.respondWith((async () => {
+      const data = await req.formData();
+      let file = data.get('file');
+      const teks = data.get('text');
+      if (!file && teks) file = new File([teks], 'Teks dibagikan.txt', { type: 'text/plain' });
+      if (file) {
+        const inbox = await caches.open('share-inbox');
+        await inbox.put('./shared-file', new Response(file, {
+          headers: { 'content-type': file.type, 'x-name': encodeURIComponent(file.name || 'file') }
+        }));
+      }
+      return Response.redirect('./index.html', 303);
+    })());
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
